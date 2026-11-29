@@ -10,11 +10,13 @@ use std::{collections::BTreeSet, future::Future, time::Duration};
 
 use futures_util::{StreamExt, stream};
 use litellm_config::LitellmRole;
+use litellm_framer::sse::SseBlock;
 use litellm_gateway_auth::Authenticated;
 use litellm_gateway_auth_core::{
     AuthzDenial, Rows, StoredKey,
     authz::{self, Layer, ModelAsk},
     body::Credentials,
+    record::Record,
 };
 use litellm_inference::Error as InferenceError;
 use litellm_router_core::{
@@ -28,7 +30,7 @@ use crate::{
     Error, Gateway,
     error::{Ended, NoDeployments},
     headers::Routing,
-    hooks::CallHooks,
+    hooks::{CallHooks, HeldStream},
     record::{self, AttemptRecord, ServedDeployment},
     stream_event::{Counts, Read},
     stream_hold::{self, Cause, Chunks, Held},
@@ -48,7 +50,7 @@ pub trait Host: Send + Sync + Sized + 'static {
     type Hooks: CallHooks;
 
     /// The rows of the callers this host authenticates.
-    type Rows: Rows<Key: StoredKey>;
+    type Rows: Rows<Key: StoredKey, Team: Record>;
 
     /// The model lists this host read for `identity`, which the auth core decides access on. A
     /// list the host did not read belongs to a key it declined when it authenticated it.
@@ -110,6 +112,12 @@ pub trait RouteAttempt: Send + Sync {
         let _ = output;
         None
     }
+
+    /// The provider's id for a stream's answer, when the event whose `data` this is names it.
+    fn stream_response_id(data: &str) -> Option<String> {
+        let _ = data;
+        None
+    }
 }
 
 /// The prompt a request carries, in the format its route reads it in. A route only hands it over,
@@ -131,14 +139,20 @@ pub async fn attempt<H: Host, A: RouteAttempt>(
     route: &A,
     attempt: &Attempt,
 ) -> Result<Served<Attempted<A::Output>>, AttemptFailure<Error>> {
-    let (output, recorded) = record::attempt(route.run(attempt)).await;
+    let (output, recorded) = record::attempt(&attempt.deployment, route.run(attempt)).await;
     let mut output = output.map_err(|error| attempt_failure(attempt, error))?;
     let Some((chunks, read)) = A::held(&mut output) else {
         let total_tokens = A::counts(&output).map_or(0, Counts::total);
         return Ok(Served::new((output, recorded), total_tokens));
     };
     let unreported = std::mem::replace(chunks, stream::empty().boxed());
-    *chunks = stream_outcome::reporting_outcome(gateway, &attempt.deployment, unreported, read);
+    *chunks = stream_outcome::reporting_outcome(
+        gateway,
+        &attempt.deployment,
+        unreported,
+        read,
+        recorded.cost.clone(),
+    );
     Ok(Served {
         deferred: true,
         ..Served::new((output, recorded), 0)
@@ -358,14 +372,26 @@ where
 {
     let mut routed = routed;
     loop {
+        if A::held(&mut routed.output.response.0).is_none()
+            || !router.may_take_over(request, &routed.origin)
+        {
+            return Ok(routed);
+        }
+        let (alive, held) = HeldStream::of(&routed);
         let Some((chunks, read)) = A::held(&mut routed.output.response.0) else {
             return Ok(routed);
         };
-        if !router.may_take_over(request, &routed.origin) {
-            return Ok(routed);
-        }
-        let unsent = std::mem::replace(chunks, stream::empty().boxed());
-        let failed = match stream_hold::hold(unsent, read, stream_hold::HELD).await {
+        let unsent =
+            HeldStream::kept_alive(std::mem::replace(chunks, stream::empty().boxed()), alive);
+        record::write(|entries| entries.held = Some(held));
+        let mut seen = |block: &SseBlock| {
+            record::write(|entries| {
+                if let Some(held) = &mut entries.held {
+                    held.see(block, read, A::stream_response_id);
+                }
+            });
+        };
+        let failed = match stream_hold::hold(unsent, read, stream_hold::HELD, &mut seen).await {
             Held::Committed(sent, first_event) => {
                 if let Some(at) = first_event {
                     record::write(|entries| entries.first_event = Some(at));
@@ -373,7 +399,10 @@ where
                 *chunks = sent;
                 return Ok(routed);
             }
-            Held::Failed(failed) => failed,
+            Held::Failed(failed) => {
+                record::write(|entries| entries.held = None);
+                failed
+            }
         };
         let take_over = router.take_over_stream(request, &routed.origin, &failure(&failed.cause));
         if take_over.is_none() && matches!(failed.cause, Cause::ErrorEvent { .. }) {
@@ -382,7 +411,7 @@ where
         }
         // Python closes the attempt a take-over supersedes before the take-over runs.
         let own = ended_on(failed.closed());
-        let closed = std::mem::take(&mut routed.output.response.1);
+        let closed = routed.output.response.1.clone();
         record::write(|entries| entries.failed_attempts.push(closed));
         let routing = Some(Routing::served(&routed));
         let answered = match take_over {
@@ -503,25 +532,24 @@ pub(crate) fn timeout(
         .or(configured.or(router))
 }
 
-/// The deployment `deployment_id` names in the router's registry, with the timeout its attempt
-/// ran under, `configured` being the process `request_timeout` its route reads.
+/// `deployment` with the timeout its attempt ran under, `configured` being the process
+/// `request_timeout` its route reads.
 pub(crate) fn served_deployment<H: Host>(
     gateway: &Gateway<H>,
-    deployment_id: &str,
+    deployment: &Deployment,
     streamed: bool,
     configured: Option<Duration>,
-) -> Option<ServedDeployment> {
-    let deployment = gateway.router.registry().deployment(deployment_id)?;
-    Some(ServedDeployment {
+) -> ServedDeployment {
+    ServedDeployment {
         model: deployment.params.model.clone(),
         api_base: deployment.params.api_base.clone(),
         timeout: timeout(
-            &deployment,
+            deployment,
             gateway.router.settings().timeout,
             streamed,
             configured,
         ),
-    })
+    }
 }
 
 pub(crate) fn api_key(deployment: &Deployment) -> Option<String> {
@@ -717,7 +745,8 @@ mod tests {
             &self,
             attempt: &Attempt,
         ) -> Result<Served<Attempted<A::Output>>, AttemptFailure<Error>> {
-            let (sent, recorded) = record::attempt(self.route.run(attempt)).await;
+            let (sent, recorded) =
+                record::attempt(&attempt.deployment, self.route.run(attempt)).await;
             let sent = (
                 sent.map_err(|error| attempt_failure(attempt, error))?,
                 recorded,
@@ -752,10 +781,14 @@ mod tests {
 
     /// A router of one deployment of `primary`, under `retry_policy` and `num_retries`.
     fn lone_primary(retry_policy: Value, num_retries: u32) -> Router {
+        lone_primary_tagged(json!(null), retry_policy, num_retries)
+    }
+
+    fn lone_primary_tagged(tags: Value, retry_policy: Value, num_retries: u32) -> Router {
         let config = json!({
             "model_list": [{
                 "model_name": "primary",
-                "litellm_params": {"model": "anthropic/test-model"},
+                "litellm_params": {"model": "anthropic/test-model", "tags": tags},
                 "model_info": {"id": "d1"},
             }],
             "retry_policy": retry_policy,
@@ -913,7 +946,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case::retried(lone_primary(json!(null), 1))]
+    #[case::retried(lone_primary_tagged(json!(["paid"]), json!(null), 1))]
     #[tokio::test]
     async fn the_served_attempt_and_each_failed_one_reach_the_record(#[case] router: Router) {
         let route = FailsOnce::default();
@@ -939,6 +972,7 @@ mod tests {
                 (
                     state.attempt.as_ref().and_then(url),
                     state.failed_attempts.iter().map(url).collect::<Vec<_>>(),
+                    state.deployment_tags(),
                 )
             })
         })
@@ -950,6 +984,7 @@ mod tests {
                 Some((
                     Some("https://provider.test/2".to_owned()),
                     vec![Some("https://provider.test/1".to_owned())],
+                    vec!["paid".to_owned()],
                 )),
                 2
             )
