@@ -222,7 +222,10 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # plus two new rows recording that retirement and the rusqlite 0.39->0.41 /
 # Cargo.lock bump that followed it -- not pattern-checked, same as every
 # other Cargo.lock row.
-EXPECTED_NA_ROWS = 124
+# 2026-11-30 security sweep: +1. New Cargo.lock row for the curve25519-dalek
+# 5.0.0->5.1.0 bump (RUSTSEC-2026-0620) -- not pattern-checked, same as every
+# other Cargo.lock row.
+EXPECTED_NA_ROWS = 125
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
