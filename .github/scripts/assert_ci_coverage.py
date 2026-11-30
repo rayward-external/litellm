@@ -140,6 +140,7 @@ def _selection_for_scalar(scalar: Scalar) -> Selection:
         *(
             frozenset(token.rstrip("/") for token in TEST_TOKEN_RE.findall(ignored_argument))
             for ignored_argument in IGNORE_ARG_RE.findall(text)
+            if "::" not in ignored_argument  # a node id deselects one test, not the whole file
         )
     )
     included: Final = frozenset(

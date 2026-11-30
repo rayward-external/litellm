@@ -357,6 +357,19 @@ def test_a_deselected_file_is_treated_like_an_ignored_one() -> None:
     assert selection.covers("tests/unit/proxy/test_update_spend.py") is False
 
 
+def test_a_deselected_node_id_does_not_drop_the_rest_of_its_file() -> None:
+    # --deselect=file.py::test_name targets one test, unlike the bare-file case above: the
+    # file still runs everything else, so it must stay covered.
+    scalars: Final = (
+        coverage.Scalar(
+            key="test-path",
+            value="tests/unit/proxy/test_[q-z]*.py\n--deselect=tests/unit/proxy/test_update_spend.py::test_one",
+        ),
+    )
+    (selection,) = coverage._invoked_selections(scalars)
+    assert selection.covers("tests/unit/proxy/test_update_spend.py") is True
+
+
 def test_a_character_class_glob_in_a_test_path_is_one_token_that_names_only_its_letters() -> None:
     (selection,) = coverage._invoked_selections(
         (coverage.Scalar(key="test-path", value="tests/unit/proxy/test_[_a-p]*.py"),)
