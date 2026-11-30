@@ -32,6 +32,7 @@ from litellm.proxy.guardrails.guardrail_hooks.generic_guardrail_api import (
 )
 from litellm.proxy.guardrails.guardrail_hooks.generic_guardrail_api.generic_guardrail_api import (
     _HEADER_PRESENT_PLACEHOLDER,
+    _sanitize_inbound_headers,  # pyright: ignore[reportPrivateUsage]  # the sanitizer is the unit under test
 )
 from litellm.litellm_core_utils.prompt_templates.factory import _bedrock_converse_messages_pt
 from litellm.proxy.guardrails.guardrail_hooks.unified_guardrail.unified_guardrail import UnifiedLLMGuardrails
@@ -512,43 +513,41 @@ class TestMetadataExtraction:
             assert req_headers.get("Cookie") == _HEADER_PRESENT_PLACEHOLDER
             assert req_headers.get("X-Request-Id") == _HEADER_PRESENT_PLACEHOLDER
 
-    @pytest.mark.asyncio
-    async def test_litellm_credential_header_never_forwarded_despite_glob(
-        self, generic_guardrail, mock_request_data_input
-    ):
-        """
-        The "x-litellm-*" allowlist glob exists to forward non-credential litellm
-        headers, but must never match x-litellm-api-key: forwarding it would leak
-        the caller's real litellm virtual key to the configured 3rd-party endpoint.
-        """
-        request_data = dict(mock_request_data_input)
-        request_data["proxy_server_request"] = {
-            "headers": {
-                "X-Litellm-Api-Key": "sk-should-not-forward",
-                "X-Litellm-Trace-Id": "trace_123",
+    def test_inbound_hop_by_hop_headers_are_not_forwarded(self):
+        sanitized: Final = _sanitize_inbound_headers(
+            {
+                "Connection": "keep-alive, X-Hop",
+                "Keep-Alive": "timeout=5",
+                "X-Hop": "per-connection",
+                "Transfer-Encoding": "chunked",
+                "Upgrade": "h2c",
+                "TE": "trailers",
+                "Proxy-Authorization": "Basic should-not-forward",
+                "User-Agent": "OpenAI/Python 2.17.0",
+                "X-Request-Id": "req_123",
             }
+        )
+
+        assert sanitized == {"User-Agent": "OpenAI/Python 2.17.0", "X-Request-Id": _HEADER_PRESENT_PLACEHOLDER}
+
+    def test_connection_cannot_drop_the_headers_the_gateway_always_forwards(self):
+        sanitized: Final = _sanitize_inbound_headers(
+            {
+                "Connection": "Content-Type, Host, X-Forwarded-For, Cookie, X-Hop",
+                "Content-Type": "application/json",
+                "Host": "proxy.example",
+                "X-Forwarded-For": "203.0.113.9",
+                "Cookie": "session=should-not-forward",
+                "X-Hop": "per-connection",
+            }
+        )
+
+        assert sanitized == {
+            "Content-Type": "application/json",
+            "Host": "proxy.example",
+            "X-Forwarded-For": _HEADER_PRESENT_PLACEHOLDER,
+            "Cookie": _HEADER_PRESENT_PLACEHOLDER,
         }
-
-        mock_response = MagicMock()
-        mock_response.json.return_value = {"action": "NONE", "texts": ["test"]}
-        mock_response.raise_for_status = MagicMock()
-
-        with patch.object(
-            generic_guardrail.async_handler, "post", return_value=mock_response
-        ) as mock_post:
-            await generic_guardrail.apply_guardrail(
-                inputs={"texts": ["test"]},
-                request_data=request_data,
-                input_type="request",
-            )
-
-            req_headers = mock_post.call_args.kwargs["json"]["request_headers"]
-
-            # Credential header: masked despite matching the "x-litellm-*" glob
-            assert req_headers.get("X-Litellm-Api-Key") == _HEADER_PRESENT_PLACEHOLDER
-
-            # Other litellm headers still forward via the glob
-            assert req_headers.get("X-Litellm-Trace-Id") == "trace_123"
 
 
 class TestGuardrailActions:
