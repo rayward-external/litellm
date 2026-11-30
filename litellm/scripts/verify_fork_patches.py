@@ -267,7 +267,10 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # 2026-11-26 sync: +1. New litellm/rust/Cargo.lock row recording the
 # `cargo metadata` re-lock fix for the sync's --locked rust-lint failure --
 # not pattern-checked, same as every other Cargo.lock row.
-EXPECTED_NA_ROWS = 153
+# 2026-11-30 osv-scan: +1. New litellm/rust/Cargo.lock row recording the
+# curve25519-dalek 5.0.0->5.1.0 bump (RUSTSEC-2026-0620) -- not
+# pattern-checked, same as every other Cargo.lock row.
+EXPECTED_NA_ROWS = 154
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
