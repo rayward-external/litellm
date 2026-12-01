@@ -38,6 +38,11 @@ id = "GHSA-5cjw-f85j-cv6r"
 ignoreUntil = 2027-02-01
 reason = "tornado 6.6.1 (published 2026-11-09) is the only fix and requires Python >= 3.11, so the Python 3.10 resolution stays on 6.5.10 while 3.11+ now locks 6.6.1; litellm starts no tornado server or client, since semantic-router and aurelio-sdk only declare it and tenacity and sentry-sdk import it only to wrap tornado code when it is present, so tornado's RedirectHandler open-redirect detection is never reached; remove this entry once 3.10 is dropped"
 
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+ignoreUntil = 2026-12-02
+reason = "cross-spawn (devDependency, transitive via eslint) resolved to 7.0.6 in both ui/litellm-dashboard/package-lock.json and tests/e2e/ui/package-lock.json; bumped tests/e2e/ui via a `cross-spawn` override since it has no npm min-release-age restriction. ui/litellm-dashboard/.npmrc sets min-release-age=3, and the fix, 7.1.0, published 2026-11-28T18:48 UTC, does not clear that 3-day window until 2026-12-01T18:48 UTC, so npm itself refuses to resolve it there until then. Remove this entry (and add the same `cross-spawn` override to ui/litellm-dashboard/package.json) once that window has passed."
+
 [[PackageOverrides]]
 name = "pillow"
 version = "12.3.0"
