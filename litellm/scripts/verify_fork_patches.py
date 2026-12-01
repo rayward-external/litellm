@@ -270,7 +270,13 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # 2026-11-30 osv-scan: +1. New litellm/rust/Cargo.lock row recording the
 # curve25519-dalek 5.0.0->5.1.0 bump (RUSTSEC-2026-0620) -- not
 # pattern-checked, same as every other Cargo.lock row.
-EXPECTED_NA_ROWS = 154
+# 2026-11-30 merge from main: +1. main independently landed the same
+# curve25519-dalek bump (PR #403) with its own Cargo.lock row, kept
+# alongside this branch's row for audit trail -- not pattern-checked, same
+# as every other Cargo.lock row. main's other two new rows this merge
+# (test-unit.yml deselect, assert_ci_coverage.py fix) carry real patterns
+# and are pattern-checked, so they don't add to this count.
+EXPECTED_NA_ROWS = 155
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
