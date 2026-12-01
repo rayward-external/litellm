@@ -742,7 +742,7 @@ def prepare_native_baseline_body(request: Mapping[str, object], model: str) -> M
         with unsent_transform():
             body: Final = config.transform_anthropic_messages_request(
                 model=resolved_model,
-                messages=strip_provider_specific_fields_from_anthropic_messages(messages),
+                messages=cast(list[dict], strip_provider_specific_fields_from_anthropic_messages(messages)),
                 anthropic_messages_optional_request_params=filtered,
                 litellm_params=GenericLiteLLMParams(),
                 headers=config.finalize_messages_headers({}, dict(filtered), list(messages)),  # pyright: ignore[reportUnknownMemberType]  # the shared helper takes and returns bare dicts
