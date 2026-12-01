@@ -167,10 +167,14 @@ def test_synthetic_tree_is_clean_before_mutation(tmp_path):
     ("dockerfile", "stage", "arg_name"),
     [
         ("litellm/deploy/docker/Dockerfile", "uvbin", "UV_IMAGE"),
-        ("litellm/deploy/docker/Dockerfile", "builder", "LITELLM_BUILD_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "builder-os-standard", "LITELLM_BUILD_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "builder-os-fips", "LITELLM_FIPS_BUILD_IMAGE"),
         ("litellm/deploy/docker/Dockerfile", "ui-builder", "UI_BUILD_IMAGE"),
-        ("litellm/deploy/docker/Dockerfile", "runtime", "LITELLM_RUNTIME_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "runtime-os-standard", "LITELLM_RUNTIME_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "runtime-os-fips", "LITELLM_FIPS_RUNTIME_IMAGE"),
         ("litellm/deploy/docker/Dockerfile", "liteadmin-builder", "LITELLM_BUILD_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "pgbouncer-os-standard", "LITELLM_BUILD_IMAGE"),
+        ("litellm/deploy/docker/Dockerfile", "pgbouncer-os-fips", "LITELLM_FIPS_BUILD_IMAGE"),
     ],
 )
 def test_per_stage_revert_to_vanilla_is_detected(tmp_path, dockerfile, stage, arg_name):
