@@ -38,14 +38,14 @@ RUN curl -fsSL -o openssl.tar.gz "https://github.com/openssl/openssl/releases/do
     install -m 0755 libssl.so.3 libcrypto.so.3 /runtime/usr/lib/ && \
     ln -s /etc/ssl/cert.pem /etc/ssl/certs /runtime/opt/prisma-openssl/ssl/
 
-FROM $LITELLM_BUILD_IMAGE AS pgbouncer-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS pgbouncer-os-standard
 ARG PGBOUNCER_VERSION
 ARG PGBOUNCER_SHA256
 ARG OPENSSL_STREAM
 USER root
 RUN apk add --no-cache build-base pkgconf libevent-dev openssl-dev curl
 
-FROM $LITELLM_FIPS_BUILD_IMAGE AS pgbouncer-os-fips
+FROM cgr.dev/berri.ai/chainguard-base-fips@sha256:4f23c1a31be6a0778c4851c54474c7630b2feda7d113c7b1b5e7b1def8c89b04 AS pgbouncer-os-fips
 ARG PGBOUNCER_VERSION
 ARG PGBOUNCER_SHA256
 USER root
@@ -82,7 +82,7 @@ COPY litellm/ui/litellm-dashboard/ ./
 RUN NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
 # Builder stage
-FROM $LITELLM_BUILD_IMAGE AS builder-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS builder-os-standard
 
 ARG OPENSSL_STREAM
 WORKDIR /app
@@ -104,7 +104,7 @@ RUN apk add --no-cache \
     npm \
     libsndfile
 
-FROM $LITELLM_FIPS_BUILD_IMAGE AS builder-os-fips
+FROM cgr.dev/berri.ai/chainguard-base-fips@sha256:4f23c1a31be6a0778c4851c54474c7630b2feda7d113c7b1b5e7b1def8c89b04 AS builder-os-fips
 
 WORKDIR /app
 USER root
@@ -240,7 +240,7 @@ RUN mkdir /tmp/liteadmin && tar xzf /tmp/liteadmin.tar.gz --strip-components=1 -
     uv pip install --python /opt/liteadmin/bin/python --no-deps /tmp/liteadmin
 
 # Runtime stage
-FROM $LITELLM_RUNTIME_IMAGE AS runtime-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS runtime-os-standard
 ARG LITELLM_RELEASE_TAG=""
 ARG OPENSSL_STREAM
 ENV LITELLM_RELEASE_TAG=${LITELLM_RELEASE_TAG}
@@ -261,7 +261,7 @@ RUN for i in 1 2 3; do \
 COPY --from=prisma-openssl-builder /runtime/ /
 RUN ldconfig
 
-FROM $LITELLM_FIPS_RUNTIME_IMAGE AS runtime-os-fips
+FROM cgr.dev/berri.ai/chainguard-base-fips@sha256:4f23c1a31be6a0778c4851c54474c7630b2feda7d113c7b1b5e7b1def8c89b04 AS runtime-os-fips
 ARG LITELLM_RELEASE_TAG=""
 ENV LITELLM_RELEASE_TAG=${LITELLM_RELEASE_TAG}
 

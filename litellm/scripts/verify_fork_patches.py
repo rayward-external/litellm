@@ -280,10 +280,14 @@ REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 # 2026-08-30 incident it had drifted to a THIRD digest that would have built
 # fine and died at run time on the glibc mismatch.
 STAGE_TO_ARG = {
-    "builder": "LITELLM_BUILD_IMAGE",
+    "builder-os-standard": "LITELLM_BUILD_IMAGE",
+    "builder-os-fips": "LITELLM_FIPS_BUILD_IMAGE",
     "liteadmin-builder": "LITELLM_BUILD_IMAGE",
+    "pgbouncer-os-standard": "LITELLM_BUILD_IMAGE",
+    "pgbouncer-os-fips": "LITELLM_FIPS_BUILD_IMAGE",
     "rust-native": "LITELLM_BUILD_IMAGE",
-    "runtime": "LITELLM_RUNTIME_IMAGE",
+    "runtime-os-standard": "LITELLM_RUNTIME_IMAGE",
+    "runtime-os-fips": "LITELLM_FIPS_RUNTIME_IMAGE",
     "service": "LITELLM_RUNTIME_IMAGE",
     "ui-builder": "UI_BUILD_IMAGE",
     "uvbin": "UV_IMAGE",
@@ -304,9 +308,25 @@ STAGE_TO_ARG = {
 # pinned Dockerfile (backend/, gateway/, migrations/, docker/Dockerfile.database,
 # docker/Dockerfile.non_root) back into this single root Dockerfile, and
 # deploy/lens/Dockerfile's own entry was removed outright on the 2026-10-10
-# sync the same way. Only the root Dockerfile's 5 stages remain to pin.
+# sync the same way. Only the root Dockerfile's stages remain to pin.
+#
+# The 2026-12-01 sync's upstream FIPS/standard flavor split moved the actual
+# registry-pulling FROM line out of `builder`/`runtime`/`pgbouncer-builder`
+# (now pure `FROM builder-app-${FLAVOR}`-style flavor selectors with no base
+# image of their own) down into new `*-os-standard`/`*-os-fips` stages, so
+# those are what must carry the literal pin now.
 EXPECTED_LITERAL_PIN_STAGES = {
-    "litellm/deploy/docker/Dockerfile": ("uvbin", "ui-builder", "builder", "runtime", "liteadmin-builder"),
+    "litellm/deploy/docker/Dockerfile": (
+        "uvbin",
+        "ui-builder",
+        "builder-os-standard",
+        "builder-os-fips",
+        "runtime-os-standard",
+        "runtime-os-fips",
+        "liteadmin-builder",
+        "pgbouncer-os-standard",
+        "pgbouncer-os-fips",
+    ),
 }
 
 _ARG_PIN_RE = re.compile(
