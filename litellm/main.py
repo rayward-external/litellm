@@ -6120,7 +6120,9 @@ def completion(
     mock_response: Final[MOCK_RESPONSE_TYPE | None] = kwargs.get("mock_response", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     mock_tool_calls: Final = kwargs.get("mock_tool_calls", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     mock_timeout: Final = cast(bool | None, kwargs.get("mock_timeout", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
-    force_timeout: Final = kwargs.get("force_timeout", 600)  ## deprecated  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    force_timeout: Final = kwargs.get(
+        "force_timeout", 600
+    )  ## deprecated  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     logger_fn: Final = kwargs.get("logger_fn", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     verbose: Final = kwargs.get("verbose", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     custom_llm_provider = kwargs.get("custom_llm_provider", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
@@ -6135,14 +6137,20 @@ def completion(
     )
     headers = kwargs.get("headers", None) or extra_headers  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-    ensure_alternating_roles: Final = cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
-        bool | None, kwargs.get("ensure_alternating_roles", None)
+    ensure_alternating_roles: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            bool | None, kwargs.get("ensure_alternating_roles", None)
+        )
     )
-    user_continue_message: Final = cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
-        ChatCompletionUserMessage | None, kwargs.get("user_continue_message", None)
+    user_continue_message: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            ChatCompletionUserMessage | None, kwargs.get("user_continue_message", None)
+        )
     )
-    assistant_continue_message: Final = cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
-        ChatCompletionAssistantMessage | None, kwargs.get("assistant_continue_message", None)
+    assistant_continue_message: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            ChatCompletionAssistantMessage | None, kwargs.get("assistant_continue_message", None)
+        )
     )
     headers = {} if headers is None else dict(headers)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     if extra_headers is not None:
@@ -6204,7 +6212,9 @@ def completion(
     )
     ######## end of unpacking kwargs ###########
     non_default_params: Final = get_non_default_completion_params(kwargs=kwargs)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
-    routing_kwargs: Final = cast("Mapping[str, object]", kwargs)  # cast-ok: kwargs is the untyped request dict  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    routing_kwargs: Final = cast(
+        "Mapping[str, object]", kwargs
+    )  # cast-ok: kwargs is the untyped request dict  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     fallbacks: Final = resolve_fallbacks(routing_kwargs)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ## PROMPT MANAGEMENT HOOKS ##
 
@@ -6954,7 +6964,9 @@ def completion(
             ## COMPLETION CALL - RAGFlow uses HTTP handler to support custom URL paths
             response = _complete_ragflow(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "scaledown":
-            response = _complete_scaledown(_dispatch_ctx)  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_scaledown(
+                _dispatch_ctx
+            )  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "xai":
             ## COMPLETION CALL
             response = _complete_xai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
@@ -6986,9 +6998,13 @@ def completion(
         elif custom_llm_provider == "hosted_vllm":
             response = _complete_hosted_vllm(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "edenai":
-            response = _complete_edenai(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_edenai(
+                _dispatch_ctx
+            )  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "fal_ai":
-            response = _complete_fal_ai(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_fal_ai(
+                _dispatch_ctx
+            )  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif (
             # A known OpenAI model name only decides the route when nothing else
             # resolved a provider. get_llm_provider() already maps these names to
@@ -7055,7 +7071,9 @@ def completion(
         elif custom_llm_provider == "openrouter":
             response = _complete_openrouter(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "nadir":
-            response = _complete_nadir(_dispatch_ctx)  # rebind-ok: mirrors sibling provider branches  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_nadir(
+                _dispatch_ctx
+            )  # rebind-ok: mirrors sibling provider branches  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "vercel_ai_gateway":
             response = _complete_vercel_ai_gateway(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "palm":
@@ -7130,14 +7148,18 @@ def completion(
             response = _complete_langgraph(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "microsoft_365_copilot":
-            response = _complete_microsoft_365_copilot(_dispatch_ctx)  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_microsoft_365_copilot(
+                _dispatch_ctx
+            )  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "langflow":
             # LangFlow - Visual AI Agent Platform
             response = _complete_langflow(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "databricks_agent":
-            response = _complete_databricks_agent(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            response = _complete_databricks_agent(
+                _dispatch_ctx
+            )  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         else:
             raise LiteLLMUnknownProvider(model=model, custom_llm_provider=custom_llm_provider)
