@@ -52,11 +52,6 @@ ignoreUntil = 2027-02-09
 reason = "unsafe-libyaml 0.2.11 (transitive dep of serde_yaml_ng, present byte-identical in upstream's own Cargo.lock) is unmaintained with no patched or unaffected version published; rechecked 2026-11-11 against the advisory's own patched/unaffected version lists, both still empty, and the crate's registry index still lists 0.2.11 as the newest release. Remove this entry once one exists"
 
 [[IgnoredVulns]]
-id = "GHSA-5cjw-f85j-cv6r"
-ignoreUntil = 2027-02-01
-reason = "tornado 6.6.1 is the only fix and requires Python >= 3.11, so the Python 3.10 resolution stays on 6.5.10 while 3.11+ locks 6.6.1; litellm starts no tornado server or client, since semantic-router and aurelio-sdk only declare it and tenacity and sentry-sdk import it only to wrap tornado code when it is present, so tornado's RedirectHandler is never reached; remove this entry once 3.10 is dropped"
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2024-0436"
 ignoreUntil = 2027-02-01
 reason = "litellm-rust's OCR/token-counter crates pull in the `paste` dependency (1.0.15), which osv-scan flags under RUSTSEC-2024-0436: the crate's author archived it as unmaintained, and there is no fixed release to move to. Remove once `paste` is replaced or a maintained fork/successor ships, or re-date if still unresolved by ignoreUntil"
