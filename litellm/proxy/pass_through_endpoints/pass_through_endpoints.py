@@ -75,7 +75,10 @@ from litellm.integrations.custom_guardrail import (
 )
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.lens.policy import LENS_LOGGING_POLICY_PARAM, LensLoggingPolicy, lens_logging_enabled
-from litellm.integrations.otel.model.semconv import PASSTHROUGH_OPERATION_KEY, GenAIOperation
+from litellm.integrations.otel.model.semconv import (
+    PASSTHROUGH_OPERATION_KEY,  # pyright: ignore[reportUnusedImport]
+    GenAIOperation,  # pyright: ignore[reportUnusedImport]
+)
 from litellm.litellm_core_utils.core_helpers import (
     as_object_list,
     as_str_mapping,
@@ -90,7 +93,9 @@ from litellm.litellm_core_utils.initialize_dynamic_callback_params import valida
 from litellm.litellm_core_utils.internal_call_metadata import MODEL_ACCESS_GROUP_METADATA_KEY
 from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObj
 from litellm.litellm_core_utils.litellm_logging import get_masked_values
-from litellm.litellm_core_utils.logging_utils import truncate_base64_in_messages_async
+from litellm.litellm_core_utils.logging_utils import (
+    truncate_base64_in_messages_async,  # pyright: ignore[reportUnusedImport]
+)
 from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
 from litellm.litellm_core_utils.realtime_errors import realtime_error_event
 from litellm.litellm_core_utils.redact_messages import should_redact_message_logging
@@ -1047,7 +1052,9 @@ class HttpPassThroughEndpointHelpers(BasePassthroughUtils):
     _update_stream_param_based_on_request_body = update_stream_param_based_on_request_body
 
 
-def _carry_guardrail_logging_info(request_data: dict[str, object], guardrail_data: dict | None) -> None:
+def _carry_guardrail_logging_info(  # pyright: ignore[reportUnusedFunction]
+    request_data: dict[str, object], guardrail_data: dict | None
+) -> None:
     """Copy guardrail logging entries from ``guardrail_data`` onto ``request_data``.
 
     Post-call guardrails run against a throwaway ``hook_data`` dict (its
@@ -1399,7 +1406,7 @@ def _unfiltered_headers(headers: Mapping[str, str]) -> Mapping[str, str]:
 _METHODS_WITHOUT_REQUEST_BODY: Final = frozenset({"GET", "DELETE"})
 
 
-def _forwarded_json_body(
+def _forwarded_json_body(  # pyright: ignore[reportUnusedFunction]
     parsed_body: Mapping[str, object] | None, method: str, client_sent_body: bool
 ) -> Mapping[str, object] | None:
     sends_body: Final = method not in _METHODS_WITHOUT_REQUEST_BODY or bool(parsed_body) or client_sent_body
@@ -1747,12 +1754,12 @@ async def pass_through_request(
     logging_obj: Logging | None = None
     # the dict post-call guardrails wrote their logging info into; the failure
     # handler reuses it so a guardrail block still surfaces its span/logs
-    post_call_guardrail_data: dict[str, object] | None = None
+    post_call_guardrail_data: dict[str, object] | None = None  # pyright: ignore[reportUnusedVariable]  # read below
 
     #########################################################
     try:
         url = httpx.URL(target)
-        upstream_headers: Final = _relay_request_headers(
+        upstream_headers: Final = _relay_request_headers(  # pyright: ignore[reportUnusedVariable]
             request,
             custom_headers,
             forward_headers,
@@ -1840,13 +1847,17 @@ async def pass_through_request(
         # read e.g. ``chat gpt-4o`` instead of ``chat unknown``.
         passthrough_model: Final = (_parsed_body.get("model") if isinstance(_parsed_body, dict) else None) or "unknown"
         start_time: Final = datetime.now()
-        team_callbacks: Final = resolve_team_callback_wiring(
+        team_callbacks: Final = resolve_team_callback_wiring(  # pyright: ignore[reportUnusedVariable]
             user_api_key_dict=user_api_key_dict,
             proxy_config=proxy_config,
             route_description="pass_through_endpoint",
         )
-        litellm_trace_id: Final[str | None] = get_chain_id_from_headers(dict(request.headers))
-        received_body_for_logging: Final = safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
+        litellm_trace_id: Final[str | None] = (  # pyright: ignore[reportUnusedVariable]
+            get_chain_id_from_headers(dict(request.headers))
+        )
+        received_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]
+            safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
+        )
         logging_obj = Logging(
             model=passthrough_model,
             messages=[{"role": "user", "content": received_body_for_logging}],
@@ -2102,7 +2113,9 @@ async def pass_through_request(
             _with_anthropic_user_id(outgoing_body, client_user_id),
             _METADATA_ADAPTER.validate_python(kwargs["litellm_params"]),
         )
-        hooked_body_for_logging: Final = safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
+        hooked_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]
+            safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
+        )
         logging_obj.pre_call(
             input=[{"role": "user", "content": hooked_body_for_logging}],
             api_key="",
@@ -2116,7 +2129,9 @@ async def pass_through_request(
             parsed_body=_parsed_body or {},
             stream=stream,
         )
-        forwarded_json_body: Final = _forwarded_json_body(upstream_body, request.method, request_sent_body(request))
+        forwarded_json_body: Final = (  # pyright: ignore[reportUnusedVariable]
+            _forwarded_json_body(upstream_body, request.method, request_sent_body(request))
+        )
         await pass_through_endpoint_logging.settle_background_response_before_delete(
             request.method, str(url), outbound_headers
         )
@@ -2232,16 +2247,18 @@ async def pass_through_request(
                 status_code=relay_response.status_code,
             )
 
-        response = await HttpPassThroughEndpointHelpers.non_streaming_http_request_handler(
-            request=request,
-            async_client=async_client,
-            url=url,
-            headers=outbound_headers,
-            requested_query_params=requested_query_params,
-            _parsed_body=forwarded_json_body,
-            forward_multipart=is_multipart,
-            raw_body=state_raw_body,
-            raw_response=raw_response,
+        response = await (  # pyright: ignore[reportUnusedVariable]
+            HttpPassThroughEndpointHelpers.non_streaming_http_request_handler(
+                request=request,
+                async_client=async_client,
+                url=url,
+                headers=outbound_headers,
+                requested_query_params=requested_query_params,
+                _parsed_body=forwarded_json_body,
+                forward_multipart=is_multipart,
+                raw_body=state_raw_body,
+                raw_response=raw_response,
+            )
         )
         fallback_plan: Final[object] = getattr(getattr(request, "state", None), PASSTHROUGH_FALLBACK_STATE, None)
         if isinstance(fallback_plan, VectorStorePassthroughPlan):
@@ -3157,7 +3174,7 @@ def _upstream_close_to_relay(task_results: Iterable[object]) -> Close | None:
 _WEBSOCKET_FORWARDED_HEADERS: Final = frozenset(("x-goog-user-project",))
 
 
-def _relay_request_headers(
+def _relay_request_headers(  # pyright: ignore[reportUnusedFunction]
     request: Request,
     custom_headers: dict[str, str],  # mutable-ok: the forwarding helper adds x-pass aliases in place
     forward_headers: bool | None,

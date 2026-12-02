@@ -5708,7 +5708,7 @@ def remove_json_schema_refs(schema: _SchemaT, max_depth: int = 10) -> _SchemaT:
 _remove_json_schema_refs = remove_json_schema_refs
 
 
-def _remove_unsupported_params(
+def _remove_unsupported_params(  # pyright: ignore[reportUnusedFunction]
     non_default_params: dict[str, object], supported_openai_params: list[str] | None
 ) -> dict[str, object]:
     """

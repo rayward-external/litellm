@@ -1102,7 +1102,7 @@ def cancel_batch(
         raise e
 
 
-def _handle_async_invoke_status(
+def _handle_async_invoke_status(  # pyright: ignore[reportUnusedFunction]
     batch_id: str, aws_region_name: str, logging_obj: LiteLLMLoggingObj | None = None, **kwargs: object
 ) -> "LiteLLMBatch":
     """

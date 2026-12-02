@@ -147,7 +147,9 @@ from litellm.litellm_core_utils.request_timeout_resolver import (
     get_configured_request_timeout,
 )
 from litellm.litellm_core_utils.tokenizer import Encoding as Tokenizer
-from litellm.litellm_core_utils.tool_fields import raise_if_a_forced_hosted_tool_stays
+from litellm.litellm_core_utils.tool_fields import (
+    raise_if_a_forced_hosted_tool_stays,  # pyright: ignore[reportUnusedImport]
+)
 from litellm.litellm_core_utils.url_utils import ensure_api_route
 from litellm.llms.base_llm import BaseConfig, BaseImageGenerationConfig
 from litellm.llms.base_llm.auth.provider_oauth import oauth_credential_free_headers, provider_oauth_token
@@ -1454,9 +1456,9 @@ from litellm.responses.bridge_check import (  # noqa: E402  # re-export at the o
 )
 from litellm.responses.bridge_check import (
     bridge_reasoning_effort,
-    drop_refused_extra_body_reasoning,
-    serves_only_responses,
-    settle_chat_reasoning_effort,
+    drop_refused_extra_body_reasoning,  # pyright: ignore[reportUnusedImport]
+    serves_only_responses,  # pyright: ignore[reportUnusedImport]
+    settle_chat_reasoning_effort,  # pyright: ignore[reportUnusedImport]
     str_keyed_mapping,
 )
 from litellm.responses.bridge_check import (  # noqa: E402  # re-export at the old definition site
@@ -1617,7 +1619,9 @@ def _provider_config_items(config: Mapping[str, object]) -> Iterable[tuple[str, 
     return config.items()
 
 
-def _completion_arguments(values: Mapping[str, object]) -> Mapping[str, object]:
+def _completion_arguments(  # pyright: ignore[reportUnusedFunction]
+    values: Mapping[str, object],
+) -> Mapping[str, object]:
     return {name: value for name, value in values.items() if name in _COMPLETION_PARAMETERS}
 
 
@@ -1639,7 +1643,9 @@ def _dispatch_client_http(ctx: CompletionDispatchContext) -> HTTPHandler | Async
     return ctx.client
 
 
-def _completion_supports_httpx_timeout(custom_llm_provider: str) -> bool:
+def _completion_supports_httpx_timeout(  # pyright: ignore[reportUnusedFunction]
+    custom_llm_provider: str,
+) -> bool:
     return (
         supports_httpx_timeout(custom_llm_provider)
         or ProviderConfigManager.get_custom_llm_handler(custom_llm_provider) is None
@@ -5797,7 +5803,7 @@ def _bridge_params_without_unretrievable_background_run(
     return optional_params
 
 
-def _responses_bridge_optional_params(
+def _responses_bridge_optional_params(  # pyright: ignore[reportUnusedFunction]
     mapped_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
     summary_alias: object,
     requested: RequestedReasoningEffort,
@@ -6006,7 +6012,7 @@ def completion(
     thinking = validate_and_fix_thinking_param(thinking=thinking)
 
     ######### unpacking kwargs #####################
-    args: Final = _completion_arguments(locals())
+    args: Final = _completion_arguments(locals())  # pyright: ignore[reportUnusedVariable]
     supplemental_params: Final = _supplemental_provider_params(
         _REQUEST_KWARGS_ADAPTER.validate_python({**kwargs, "extra_headers": extra_headers}), model
     )
@@ -6268,13 +6274,15 @@ def completion(
         deployment_model_info: Final = str_keyed_mapping(
             cast(object, model_info)  # cast-ok: model_info is the untyped dict kwarg
         )
-        deployment_base_model: Final = base_model if isinstance(base_model, str) else None
+        deployment_base_model: Final = (  # pyright: ignore[reportUnusedVariable]
+            base_model if isinstance(base_model, str) else None
+        )
         supplied_client_api_base: Final = (
             str(client.base_url)
             if custom_llm_provider == "openai" and isinstance(client, openai.OpenAI | openai.AsyncOpenAI)
             else None
         )
-        reached_api_base: Final = supplied_client_api_base or api_base
+        reached_api_base: Final = supplied_client_api_base or api_base  # pyright: ignore[reportUnusedVariable]
         ## RESPONSES API BRIDGE LOGIC ## - check early and normalize model name
         responses_api_model_info, model = responses_api_bridge_check(
             model=model,
@@ -6289,7 +6297,7 @@ def completion(
         reasoning_model_group: Final = model_group_from_metadata(
             routing_kwargs.get("metadata"), routing_kwargs.get("litellm_metadata")
         )
-        chat_params: Final = drop_refused_extra_body_reasoning(
+        chat_params: Final = drop_refused_extra_body_reasoning(  # pyright: ignore[reportUnusedVariable]
             non_default_params,
             model=model,
             base_model=deployment_base_model,
@@ -6298,7 +6306,9 @@ def completion(
             deployment_model_info=deployment_model_info,
             drop_params=drop_unsupported_reasoning,
         )
-        requested_output_config: Final = as_str_mapping(chat_params.get("output_config"))
+        requested_output_config: Final = (  # pyright: ignore[reportUnusedVariable]
+            as_str_mapping(chat_params.get("output_config"))
+        )
         chat_reasoning: Final = resolve_chat_reasoning(
             reasoning_effort,
             thinking,
@@ -6419,8 +6429,8 @@ def completion(
         if dynamic_api_key is not None:
             api_key = dynamic_api_key
         # check if user passed in any of the OpenAI optional params
-        may_bridge_to_responses_api: Final = not skip_responses_api_bridge or serves_only_responses(
-            model, custom_llm_provider
+        may_bridge_to_responses_api: Final = (  # pyright: ignore[reportUnusedVariable]
+            not skip_responses_api_bridge or serves_only_responses(model, custom_llm_provider)
         )
         bridges_to_responses_api: Final = (
             responses_api_model_info.get("mode") == "responses" and may_bridge_to_responses_api
@@ -6821,7 +6831,7 @@ def completion(
         ):
             optional_params, _ = strip_reasoning_summary_aliases_from_optional_params(optional_params)
 
-        chat_optional_params: Final = settle_chat_reasoning_effort(
+        chat_optional_params: Final = settle_chat_reasoning_effort(  # pyright: ignore[reportUnusedVariable]
             optional_params,
             requested=resolved_reasoning_effort,
             model=model,

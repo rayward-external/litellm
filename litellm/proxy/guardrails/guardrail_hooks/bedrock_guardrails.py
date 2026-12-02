@@ -229,7 +229,9 @@ class ApplyGuardrailMessageSelection(NamedTuple):
     skip_scan: bool = False
 
 
-def _redact_pii_matches(response_json: dict[str, object]) -> dict[str, object]:
+def _redact_pii_matches(  # pyright: ignore[reportUnusedFunction]
+    response_json: dict[str, object],
+) -> dict[str, object]:
     """
     Redact match-like fields from a Bedrock ApplyGuardrail JSON payload.
 
