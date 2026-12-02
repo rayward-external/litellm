@@ -76,8 +76,8 @@ from litellm.integrations.custom_guardrail import (
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.lens.policy import LENS_LOGGING_POLICY_PARAM, LensLoggingPolicy, lens_logging_enabled
 from litellm.integrations.otel.model.semconv import (
-    PASSTHROUGH_OPERATION_KEY,  # pyright: ignore[reportUnusedImport]
-    GenAIOperation,  # pyright: ignore[reportUnusedImport]
+    PASSTHROUGH_OPERATION_KEY,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    GenAIOperation,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.core_helpers import (
     as_object_list,
@@ -94,7 +94,7 @@ from litellm.litellm_core_utils.internal_call_metadata import MODEL_ACCESS_GROUP
 from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObj
 from litellm.litellm_core_utils.litellm_logging import get_masked_values
 from litellm.litellm_core_utils.logging_utils import (
-    truncate_base64_in_messages_async,  # pyright: ignore[reportUnusedImport]
+    truncate_base64_in_messages_async,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
 from litellm.litellm_core_utils.realtime_errors import realtime_error_event
@@ -1052,7 +1052,7 @@ class HttpPassThroughEndpointHelpers(BasePassthroughUtils):
     _update_stream_param_based_on_request_body = update_stream_param_based_on_request_body
 
 
-def _carry_guardrail_logging_info(  # pyright: ignore[reportUnusedFunction]
+def _carry_guardrail_logging_info(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     request_data: dict[str, object], guardrail_data: dict | None
 ) -> None:
     """Copy guardrail logging entries from ``guardrail_data`` onto ``request_data``.
@@ -1406,7 +1406,7 @@ def _unfiltered_headers(headers: Mapping[str, str]) -> Mapping[str, str]:
 _METHODS_WITHOUT_REQUEST_BODY: Final = frozenset({"GET", "DELETE"})
 
 
-def _forwarded_json_body(  # pyright: ignore[reportUnusedFunction]
+def _forwarded_json_body(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     parsed_body: Mapping[str, object] | None, method: str, client_sent_body: bool
 ) -> Mapping[str, object] | None:
     sends_body: Final = method not in _METHODS_WITHOUT_REQUEST_BODY or bool(parsed_body) or client_sent_body
@@ -1759,7 +1759,7 @@ async def pass_through_request(
     #########################################################
     try:
         url = httpx.URL(target)
-        upstream_headers: Final = _relay_request_headers(  # pyright: ignore[reportUnusedVariable]
+        upstream_headers: Final = _relay_request_headers(  # pyright: ignore[reportUnusedVariable]  # used below
             request,
             custom_headers,
             forward_headers,
@@ -1847,15 +1847,15 @@ async def pass_through_request(
         # read e.g. ``chat gpt-4o`` instead of ``chat unknown``.
         passthrough_model: Final = (_parsed_body.get("model") if isinstance(_parsed_body, dict) else None) or "unknown"
         start_time: Final = datetime.now()
-        team_callbacks: Final = resolve_team_callback_wiring(  # pyright: ignore[reportUnusedVariable]
+        team_callbacks: Final = resolve_team_callback_wiring(  # pyright: ignore[reportUnusedVariable]  # used below
             user_api_key_dict=user_api_key_dict,
             proxy_config=proxy_config,
             route_description="pass_through_endpoint",
         )
-        litellm_trace_id: Final[str | None] = (  # pyright: ignore[reportUnusedVariable]
+        litellm_trace_id: Final[str | None] = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             get_chain_id_from_headers(dict(request.headers))
         )
-        received_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]
+        received_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
         )
         logging_obj = Logging(
@@ -2113,7 +2113,7 @@ async def pass_through_request(
             _with_anthropic_user_id(outgoing_body, client_user_id),
             _METADATA_ADAPTER.validate_python(kwargs["litellm_params"]),
         )
-        hooked_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]
+        hooked_body_for_logging: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             safe_dumps(await truncate_base64_in_messages_async(_parsed_body))
         )
         logging_obj.pre_call(
@@ -2129,7 +2129,7 @@ async def pass_through_request(
             parsed_body=_parsed_body or {},
             stream=stream,
         )
-        forwarded_json_body: Final = (  # pyright: ignore[reportUnusedVariable]
+        forwarded_json_body: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             _forwarded_json_body(upstream_body, request.method, request_sent_body(request))
         )
         await pass_through_endpoint_logging.settle_background_response_before_delete(
@@ -2247,7 +2247,7 @@ async def pass_through_request(
                 status_code=relay_response.status_code,
             )
 
-        response = await (  # pyright: ignore[reportUnusedVariable]
+        response = await (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             HttpPassThroughEndpointHelpers.non_streaming_http_request_handler(
                 request=request,
                 async_client=async_client,
@@ -3174,7 +3174,7 @@ def _upstream_close_to_relay(task_results: Iterable[object]) -> Close | None:
 _WEBSOCKET_FORWARDED_HEADERS: Final = frozenset(("x-goog-user-project",))
 
 
-def _relay_request_headers(  # pyright: ignore[reportUnusedFunction]
+def _relay_request_headers(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     request: Request,
     custom_headers: dict[str, str],  # mutable-ok: the forwarding helper adds x-pass aliases in place
     forward_headers: bool | None,

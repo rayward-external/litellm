@@ -229,7 +229,7 @@ class ApplyGuardrailMessageSelection(NamedTuple):
     skip_scan: bool = False
 
 
-def _redact_pii_matches(  # pyright: ignore[reportUnusedFunction]
+def _redact_pii_matches(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     response_json: dict[str, object],
 ) -> dict[str, object]:
     """

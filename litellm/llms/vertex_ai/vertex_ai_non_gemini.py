@@ -71,7 +71,7 @@ def _get_client_from_cache(client_cache_key: str) -> object:
     return litellm.in_memory_llm_clients_cache.get_cache(client_cache_key)
 
 
-def _set_client_in_cache(  # pyright: ignore[reportUnusedFunction]
+def _set_client_in_cache(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     client_cache_key: str, vertex_llm_model: object
 ) -> None:
     litellm.in_memory_llm_clients_cache.set_cache(
