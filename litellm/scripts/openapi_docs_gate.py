@@ -43,7 +43,7 @@ REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 CHECKER: Final = REPO_ROOT / "litellm/scripts" / "check_openapi_docs.py"
 TARGET: Final = "litellm"
 TERMINATION_SIGNALS: Final = (signal.SIGTERM, signal.SIGHUP)
-NATIVE_MODULE: Final = Path("litellm/rust_bridge/_native.abi3.so")
+NATIVE_MODULE: Final = Path("litellm/rust_bridge/_rust.abi3.so")
 NATIVE_BUILD_INPUTS: Final = ("litellm/rust", "pyproject.toml")
 
 _LINE: Final = re.compile(r"^(?P<method>[A-Z]+) (?P<path>\S+) (?P<code>OA\d+)$")

@@ -3484,7 +3484,8 @@ version = "12.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f347a975eb5fa8f5c4eadce6c1152c11c326cf32cf839fb64ff12d5cb8f4ce8b"
 dependencies = [
- "base64 0.23.1",
+ "aws-lc-rs",
+ "base64 0.22.1",
  "ed25519-dalek",
  "getrandom 0.4.3",
  "hmac 0.13.0",
@@ -3598,6 +3599,7 @@ version = "0.1.0"
 dependencies = [
  "aws-config",
  "aws-credential-types",
+ "aws-lc-rs",
  "aws-runtime",
  "aws-sdk-sts",
  "aws-sigv4",
@@ -3618,7 +3620,6 @@ dependencies = [
  "rstest",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -3830,6 +3831,7 @@ dependencies = [
  "litellm-cache-testing",
  "litellm-error",
  "litellm-http",
+ "litellm-python-compat",
  "qdrant-client",
  "reqwest",
  "rstest",
@@ -3841,6 +3843,20 @@ dependencies = [
  "tonic",
  "tonic-prost",
  "uuid",
+]
+
+[[package]]
+name = "litellm-cache-redis"
+version = "0.1.0"
+dependencies = [
+ "litellm-cache",
+ "litellm-cache-response",
+ "litellm-redis-client",
+ "litellm-redis-testing",
+ "litellm-redis-types",
+ "rstest",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -4036,6 +4052,7 @@ dependencies = [
 name = "litellm-callbacks-s3-log"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "base64 0.22.1",
  "bytes",
  "futures-util",
@@ -4070,6 +4087,7 @@ dependencies = [
  "litellm-callbacks-budgets",
  "litellm-coroutine",
  "litellm-db",
+ "litellm-host",
  "litellm-python-compat",
  "litellm-redaction",
  "litellm-redis-client",
@@ -4298,6 +4316,8 @@ dependencies = [
  "litellm-auth",
  "litellm-auth-aws",
  "litellm-auth-store",
+ "litellm-cache-redis",
+ "litellm-cache-response",
  "litellm-call-scope",
  "litellm-callbacks",
  "litellm-callbacks-budgets",
@@ -4530,21 +4550,10 @@ dependencies = [
  "futures-util",
  "http 1.5.0",
  "litellm-host",
- "litellm-host-native",
+ "litellm-host-rust",
  "rstest",
  "serde_json",
  "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "litellm-host-native"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "litellm-host",
- "rstest",
- "serde_json",
  "tokio",
 ]
 
@@ -4565,6 +4574,17 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "litellm-host-rust"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "litellm-host",
+ "rstest",
+ "serde_json",
  "tokio",
 ]
 
@@ -4640,7 +4660,7 @@ dependencies = [
  "litellm-core-utils",
  "litellm-error",
  "litellm-host",
- "litellm-host-native",
+ "litellm-host-rust",
  "litellm-http",
  "litellm-inference",
  "litellm-inference-testing",
@@ -4679,7 +4699,7 @@ dependencies = [
  "litellm-error",
  "litellm-framer",
  "litellm-host",
- "litellm-host-native",
+ "litellm-host-rust",
  "litellm-http",
  "litellm-inference",
  "litellm-inference-testing",
@@ -4718,7 +4738,7 @@ dependencies = [
  "litellm-core-utils",
  "litellm-error",
  "litellm-host",
- "litellm-host-native",
+ "litellm-host-rust",
  "litellm-http",
  "litellm-inference",
  "litellm-inference-testing",
@@ -4753,7 +4773,7 @@ dependencies = [
  "litellm-core-utils",
  "litellm-error",
  "litellm-host",
- "litellm-host-native",
+ "litellm-host-rust",
  "litellm-http",
  "litellm-inference",
  "litellm-inference-testing",
