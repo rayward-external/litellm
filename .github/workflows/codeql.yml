@@ -1,14 +1,22 @@
 name: "CodeQL"
 
 on:
+  # Fork: CodeQL still gates every PR here; main's branch protection requires
+  # the three "Analyze (<language>)" contexts (.github/fork-patches.txt).
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "5 8-20/3 * * 1-6"
       timezone: America/Los_Angeles
   workflow_dispatch:
 
+# Least-privilege default token; the analyze job elevates to security-events: write.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
