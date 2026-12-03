@@ -28,7 +28,7 @@ from litellm.types.proxy.management_endpoints.apps import (
     AppResourceType,
 )
 
-T = TypeVar("T")  # rebind-ok: TypeVar declarations cannot be annotated Final
+T = TypeVar("T")
 
 
 def resolve(result: T | AppFailure) -> T:

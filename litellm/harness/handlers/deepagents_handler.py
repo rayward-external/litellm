@@ -302,7 +302,7 @@ class DeepAgentsHandler(BaseHarnessHandler):
         spec = {
             **unpackable_mapping(defaults),
             "middleware": self._middleware(deps, blocked),
-        }  # mutable-ok: SubAgent dict
+        }
         general = (spec,) if blocked and not has_general else ()
         return [*general, *user_subagents]  # mutable-ok: deepagents create_deep_agent(subagents=) takes a list
 

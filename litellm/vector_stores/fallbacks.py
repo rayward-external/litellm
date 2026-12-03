@@ -27,7 +27,7 @@ FALLBACK_PLAN_KWARG: Final = "_vector_store_fallback_plan"
 SERVED_BY_HEADER: Final = "x-litellm-vector-store-id"
 _FALLBACK_IDS: Final = TypeAdapter(list[StrictStr], config=ConfigDict(strict=True, hide_input_in_errors=True))
 _CACHED: Final = TypeAdapter(Mapping[str, object])
-_Value = TypeVar("_Value")  # rebind-ok: a TypeVar cannot be Final
+_Value = TypeVar("_Value")
 
 
 @dataclass(frozen=True, slots=True)
