@@ -13,20 +13,25 @@ import asyncio
 import contextvars
 import datetime
 import inspect
-import json
+import itertools
+import json  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 import os
-import random
+import random  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 import sys
 import time
 import traceback
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
-from concurrent import futures
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from copy import deepcopy
+from concurrent import futures  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+from concurrent.futures import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    FIRST_COMPLETED,
+    ThreadPoolExecutor,
+    wait,
+)
+from copy import deepcopy  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 from dataclasses import dataclass
 from functools import partial
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final, Literal, Optional, Protocol, TypeAlias, Union, cast, get_args
+from typing import TYPE_CHECKING, Final, Literal, Optional, Protocol, TypeAlias, cast
 
 from litellm._internal_context import is_resent_failure
 from litellm._logging import redact_string
@@ -35,7 +40,7 @@ from litellm._uuid import uuid
 if TYPE_CHECKING:
     from aiohttp import ClientSession
 
-import dotenv
+import dotenv  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 import httpx
 import openai
 from openai import AsyncStream, Stream
@@ -55,10 +60,10 @@ from litellm.utils import (
     exception_type,
     filter_out_litellm_params,
     get_litellm_params,
-    get_optional_params,
-    peek_reasoning_summary_aliases,
-    reasoning_effort_with_summary_alias,
-    strip_reasoning_summary_aliases_from_optional_params,
+    get_optional_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    peek_reasoning_summary_aliases,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    reasoning_effort_with_summary_alias,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    strip_reasoning_summary_aliases_from_optional_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 
 if TYPE_CHECKING:
@@ -71,54 +76,70 @@ from litellm.constants import (
     DEFAULT_MOCK_RESPONSE_PROMPT_TOKEN_COUNT,
     NADIR_DEFAULT_API_BASE,
     OPENAI_AUDIO_TRANSCRIPTION_PROVIDERS,
+    PLACEHOLDER_API_KEYS,
 )
-from litellm.exceptions import LiteLLMUnknownProvider
+from litellm.exceptions import AuthenticationError, LiteLLMUnknownProvider
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.litellm_core_utils.allowed_tools_tool_choice import (
-    drops_unsupported_allowed_tools_tool_choice,
-    parse_allowed_tools_tool_choice,
-    raise_if_hosted_tool_choice_unsupported,
+    drops_unsupported_allowed_tools_tool_choice,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    parse_allowed_tools_tool_choice,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
-from litellm.litellm_core_utils.asyncify import asyncify, run_async_function
+from litellm.litellm_core_utils.asyncify import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    asyncify,
+    run_async_function,
+)
 from litellm.litellm_core_utils.audio_utils.utils import (
     calculate_request_duration,
-    get_audio_file_for_health_check,
+    get_audio_file_for_health_check,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
+from litellm.litellm_core_utils.bridged_audio_output import (
+    AudioOnlyModel,
+    AudioRequested,
+    bridged_audio_output_request,
+    raise_audio_output_refusal,
 )
 from litellm.litellm_core_utils.chat_completion_agentic_loop import (
     bill_first_round_on_failure,
     maybe_run_chat_completion_agentic_loop,
 )
-from litellm.litellm_core_utils.completion_timeout import CompletionTimeout, StreamKind
+from litellm.litellm_core_utils.completion_timeout import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    CompletionTimeout,
+    StreamKind,
+)
 from litellm.litellm_core_utils.dd_tracing import tracer
 from litellm.litellm_core_utils.exception_mapping_utils import mapped_stream_exception
 from litellm.litellm_core_utils.get_litellm_params import (
-    AGENTIC_LOOP_CONTROL_KWARGS_KEYS,
-    AGENTIC_LOOP_TOOL_CHOICE_KEY,
-    AWS_CREDENTIAL_KWARGS_KEYS,
-    OAUTH_TOKEN_EXCHANGE_KWARGS_KEYS,
-    PROVIDER_AFFINITY_HEADER_KWARG_KEY,
+    AGENTIC_LOOP_CONTROL_KWARGS_KEYS,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    AGENTIC_LOOP_TOOL_CHOICE_KEY,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    AWS_CREDENTIAL_KWARGS_KEYS,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    OAUTH_TOKEN_EXCHANGE_KWARGS_KEYS,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    PROVIDER_AFFINITY_HEADER_KWARG_KEY,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     SUPPLEMENTAL_KWARGS_KEYS,
     InvalidControlOption,
     parse_control_options,
     valid_control_options,
-    with_control_options,
+    with_control_options,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.get_llm_provider_logic import (
-    get_provider_affinity_header,
+    get_provider_affinity_header,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     invalid_provider_routing_hints_message,
 )
 from litellm.litellm_core_utils.get_provider_specific_headers import (
-    ProviderSpecificHeaderUtils,
+    ProviderSpecificHeaderUtils,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.health_check_utils import (
-    _filter_model_params,
+    OPTIONAL_STR,
+    _filter_model_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     create_health_check_response,
 )
-from litellm.litellm_core_utils.hidden_params import HIDDEN_PARAMS_ATTR, get_hidden_params
+from litellm.litellm_core_utils.hidden_params import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    HIDDEN_PARAMS_ATTR,
+    get_hidden_params,
+)
 from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObj
 from litellm.litellm_core_utils.mock_functions import (
     mock_embedding,
-    mock_image_generation,
+    mock_image_generation,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.per_call_pricing import per_call_model_info
 from litellm.litellm_core_utils.prompt_templates.common_utils import (
@@ -128,24 +149,33 @@ from litellm.litellm_core_utils.prompt_templates.common_utils import (
     messages_have_pdf_file_part,
     messages_without_pdf_file_parts,
 )
-from litellm.litellm_core_utils.provider_affinity import add_provider_affinity_header
+from litellm.litellm_core_utils.provider_affinity import (
+    add_provider_affinity_header,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from litellm.litellm_core_utils.reasoning_effort_capability import (
     RequestedReasoningEffort,
-    model_group_from_metadata,
-    reasoning_effort_needs_allowing,
-    resolve_chat_reasoning,
+    model_group_from_metadata,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    reasoning_effort_needs_allowing,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    resolve_chat_reasoning,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.request_timeout_resolver import (
-    get_configured_request_timeout,
+    get_configured_request_timeout,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.tokenizer import Encoding as Tokenizer
+from litellm.litellm_core_utils.tool_fields import (
+    raise_if_a_forced_hosted_tool_stays,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from litellm.litellm_core_utils.url_utils import ensure_api_route
-from litellm.llms.base_llm import BaseConfig, BaseImageGenerationConfig
+from litellm.llms.base_llm import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    BaseConfig,
+    BaseImageGenerationConfig,
+)
+from litellm.llms.base_llm.auth.provider_oauth import oauth_credential_free_headers, provider_oauth_token
 from litellm.llms.base_llm.base_model_iterator import (
     MockResponseIterator,
     convert_model_response_to_streaming,
 )
-from litellm.llms.base_llm.chat.transformation import with_attribution_headers
+from litellm.llms.base_llm.chat.transformation import BaseLLMException, with_attribution_headers
 from litellm.llms.bedrock.common_utils import (
     BedrockModelInfo,
     NativeOutputFallback,
@@ -159,17 +189,21 @@ from litellm.llms.bedrock_mantle.chat.claude_transformation import bedrock_mantl
 from litellm.llms.cohere.common_utils import CohereModelInfo
 from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler, HTTPHandler, http2_enabled
 from litellm.llms.openai.chat.gpt_reasoning_transformation import (
-    DeferredReasoningDropWarnings,
-    OpenAIGPT5Config,
+    DeferredReasoningDropWarnings,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    OpenAIGPT5Config,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
-from litellm.llms.openai.common_utils import get_openai_credentials
+from litellm.llms.openai.common_utils import (
+    get_openai_credentials,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
+from litellm.llms.openai_like.common_utils import missing_json_provider_key_error, with_canonical_authorization
 from litellm.llms.openai_like.json_loader import JSONProviderRegistry
 from litellm.llms.vertex_ai.common_utils import (
     VertexAIModelRoute,
     get_vertex_ai_model_route,
 )
-from litellm.realtime_api.main import realtime_health_check
-from litellm.responses.mcp.tool_precheck import may_name_litellm_mcp_gateway
+from litellm.responses.mcp.tool_precheck import (
+    may_name_litellm_mcp_gateway,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from litellm.secret_managers.main import get_secret_bool, get_secret_str
 from litellm.text_completions.streaming_iterator import TextCompletionStreamWrapper
 from litellm.types.completion import (
@@ -192,93 +226,113 @@ from litellm.types.utils import (
     DynamicPromptManagementParamLiteral,
     ModelResponseStream,
     ProviderRoutingHints,
-    RawRequestTypedDict,
-    StreamingChoices,
+    RawRequestTypedDict,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    StreamingChoices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     is_decisions_model_mode,
 )
-from litellm.types.workload_identity import ANTHROPIC_WIF_KWARGS_KEYS, OPENAI_WIF_KWARGS_KEYS
+from litellm.types.workload_identity import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    ANTHROPIC_WIF_KWARGS_KEYS,
+    OPENAI_WIF_KWARGS_KEYS,
+)
 from litellm.utils import (
-    Choices,
+    Choices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     CustomStreamWrapper,
     EmbeddingResponse,
-    Message,
+    Message,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     ModelResponse,
     ProviderConfigManager,
-    TextChoices,
+    TextChoices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     TextCompletionResponse,
     TranscriptionResponse,
     Usage,
-    add_provider_specific_params_to_optional_params,
+    add_provider_specific_params_to_optional_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     async_mock_completion_streaming_obj,
-    convert_to_model_response_object,
-    create_pretrained_tokenizer,
-    create_tokenizer,
+    convert_to_model_response_object,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    create_pretrained_tokenizer,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    create_tokenizer,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     get_llm_provider,
     get_model_info,
-    get_non_default_completion_params,
+    get_non_default_completion_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     get_non_default_transcription_params,
     get_optional_params_embeddings,
-    get_optional_params_image_gen,
+    get_optional_params_image_gen,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     get_optional_params_transcription,
     get_requester_metadata,
     get_secret,
-    get_standard_openai_params,
+    get_standard_openai_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     is_explicitly_disabled_factory,
     mock_completion_streaming_obj,
-    pre_process_non_default_params,
+    pre_process_non_default_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     read_config_args,
     should_run_mock_completion,
     supports_httpx_timeout,
     supports_pdf_input,
-    validate_and_fix_openai_messages,
-    validate_and_fix_openai_tools,
-    validate_and_fix_thinking_param,
-    validate_chat_completion_tool_choice,
-    validate_openai_optional_params,
+    validate_and_fix_openai_messages,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    validate_and_fix_openai_tools,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    validate_and_fix_thinking_param,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    validate_chat_completion_tool_choice,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    validate_openai_optional_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.utils import (
     token_counter as token_counter,  # noqa: PLC0414  # public re-export
 )
 
-from ._logging import WarningLogger, verbose_logger
-from .caching.caching import disable_cache, enable_cache, update_cache
+from ._logging import WarningLogger, verbose_logger  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+from .batch_completion.main import acompletion_from_deployments, deployments_for
+from .caching.caching import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    disable_cache,
+    enable_cache,
+    update_cache,
+)
 from .litellm_core_utils.core_helpers import (
-    allowed_openai_param_names,
+    allowed_openai_param_names,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     as_str_mapping,
     drops_unsupported_params,
+    joined,
+    keyword_arguments,
     normalize_drop_params,
+    require_attributes,
     safe_deep_copy,
+    str_param,
+    subscript,
     without,
 )
 from .litellm_core_utils.fallback_utils import (
     async_completion_with_fallbacks,
-    completion_with_fallbacks,
+    completion_with_fallbacks,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     resolve_fallbacks,
     routes_through_a_prompt_manager,
     without_global_fallbacks,
 )
 from .litellm_core_utils.prompt_templates.common_utils import (
-    add_system_prompt_to_messages,
+    add_system_prompt_to_messages,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     get_completion_messages,
-    update_messages_with_model_file_ids,
+    is_empty_user_message,
+    update_messages_with_model_file_ids,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from .litellm_core_utils.prompt_templates.factory import (
-    custom_prompt,
-    function_call_prompt,
-    map_system_message_pt,
-    ollama_pt,
-    prompt_factory,
+    custom_prompt,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    function_call_prompt,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    map_system_message_pt,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    ollama_pt,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    prompt_factory,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     stringify_json_tool_call_content,
 )
 from .litellm_core_utils.streaming_chunk_builder_utils import (
     ChunkProcessor as ChunkProcessor,  # noqa: PLC0414  # public re-export
 )
 from .llms.anthropic.chat import AnthropicChatCompletion
-from .llms.anthropic.common_utils import is_claude_tool_target
+from .llms.anthropic.common_utils import (
+    is_claude_tool_target,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from .llms.azure.audio_transcriptions import AzureAudioTranscription
 from .llms.azure.azure import AzureChatCompletion, check_dynamic_azure_params
 from .llms.azure.chat.o_series_handler import AzureOpenAIO1ChatCompletion
-from .llms.azure.common_utils import default_azure_api_version
+from .llms.azure.common_utils import (
+    default_azure_api_version,
+    has_explicit_azure_entra_credentials,
+    uses_azure_entra_id_auth,
+)
 from .llms.azure.completion.handler import AzureTextCompletion
 from .llms.azure_ai.anthropic.handler import AzureAnthropicChatCompletion
 from .llms.azure_ai.anthropic.transformation import azure_anthropic_messages_url
@@ -291,9 +345,11 @@ from .llms.bedrock.embed.embedding import BedrockEmbedding
 from .llms.bedrock.image_edit.handler import BedrockImageEdit
 from .llms.bedrock.image_generation.image_handler import BedrockImageGeneration
 from .llms.bytez.chat.transformation import BytezChatConfig
-from .llms.clarifai.chat.transformation import ClarifaiConfig
+from .llms.clarifai.chat.transformation import (
+    ClarifaiConfig,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from .llms.codestral.completion.handler import CodestralTextCompletion
-from .llms.cohere.embed import handler as cohere_embed
+from .llms.cohere.embed import handler as cohere_embed  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 from .llms.custom_httpx.aiohttp_handler import BaseLLMAIOHTTPHandler
 from .llms.custom_httpx.llm_http_handler import BaseLLMHTTPHandler
 from .llms.custom_llm import custom_chat_llm_router
@@ -313,7 +369,6 @@ from .llms.nvidia_riva.audio_transcription.handler import (
 from .llms.nvidia_riva.audio_transcription.transformation import (
     NvidiaRivaAudioTranscriptionConfig,
 )
-from .llms.oci.chat.transformation import OCIChatConfig
 from .llms.ollama.completion import handler as ollama
 from .llms.oobabooga.chat import oobabooga
 from .llms.openai.completion.handler import OpenAITextCompletion
@@ -362,12 +417,12 @@ from .types.llms.openai import (
 from .types.utils import (
     AdapterCompletionStreamWrapper,
     ChatCompletionMessageToolCall,
-    CompletionTokensDetails,
+    CompletionTokensDetails,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     FileTypes,
-    HiddenParams,
+    HiddenParams,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     LlmProviders,
-    PromptTokensDetails,
-    ProviderSpecificHeader,
+    PromptTokensDetails,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    ProviderSpecificHeader,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 
 ####### ENVIRONMENT VARIABLES ###################
@@ -413,7 +468,6 @@ base_llm_aiohttp_handler = BaseLLMAIOHTTPHandler()
 sagemaker_chat_completion: Final = SagemakerChatHandler()
 bytez_transformation: Final = BytezChatConfig()
 heroku_transformation: Final = HerokuChatConfig()
-oci_transformation: Final = OCIChatConfig()
 ovhcloud_transformation: Final = OVHCloudChatConfig()
 lemonade_transformation: Final = LemonadeChatConfig()
 
@@ -434,6 +488,10 @@ def _resolve_control_options(kwargs: Mapping[str, object], model: str) -> Contro
 
 
 class _ForwardedCompletionParams(ExtraItemsTypedDict, total=False, extra_items=object):
+    pass
+
+
+class _EmbeddingResponseFields(ExtraItemsTypedDict, total=False, extra_items=object):
     pass
 
 
@@ -568,12 +626,29 @@ def _messages_without_unreadable_pdfs(
     return readable_messages
 
 
-def _messages_readable_by_model(
+def _messages_without_empty_last_user_turns(
+    messages: Sequence[AllMessageValues],
+    model: str,
+    custom_llm_provider: str,
+    route_params: Mapping[str, object],
+) -> tuple[AllMessageValues, ...] | None:
+    kept_messages: Final = tuple(itertools.dropwhile(is_empty_user_message, reversed(messages)))[::-1]
+    if not kept_messages or len(kept_messages) == len(messages):
+        return None
+    from litellm.responses.bridge_check import target_rejects_model_turn_end
+
+    if not target_rejects_model_turn_end(model, custom_llm_provider, route_params):
+        return None
+    return kept_messages
+
+
+def _messages_readable_by_model(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     messages: Sequence[AllMessageValues],
     model: str,
     custom_llm_provider: str,
     model_info: Mapping[str, object] | None,
     base_model: str | None,
+    api_base: str | None,
     drop_params: bool,
     ensure_alternating_roles: bool | None,
     user_continue_message: ChatCompletionUserMessage | None,
@@ -587,11 +662,22 @@ def _messages_readable_by_model(
         base_model=base_model,
         drop_params=drop_params,
     )
-    if pdf_free_messages is None:
+    sent_messages: Final = messages if pdf_free_messages is None else pdf_free_messages
+    alternating_messages: Final = (
+        _messages_without_empty_last_user_turns(
+            sent_messages,
+            model,
+            custom_llm_provider,
+            {"model_info": model_info, "base_model": base_model, "api_base": api_base},
+        )
+        if ensure_alternating_roles
+        else None
+    )
+    if pdf_free_messages is None and alternating_messages is None:
         return None
     return tuple(
         get_completion_messages(
-            messages=list(pdf_free_messages),
+            messages=list(sent_messages if alternating_messages is None else alternating_messages),
             ensure_alternating_roles=ensure_alternating_roles or False,
             user_continue_message=user_continue_message,
             assistant_continue_message=assistant_continue_message,
@@ -606,7 +692,7 @@ class LiteLLM:
     def __init__(
         self,
         *,
-        api_key=None,
+        api_key: object = None,
         organization: str | None = None,
         base_url: str | None = None,
         timeout: float | None = 600,
@@ -636,7 +722,7 @@ class Completions:
         self.params = params
         self.router_obj = router_obj
 
-    def create(self, messages, model=None, **kwargs):
+    def create(self, messages, model=None, **kwargs: object):
         for k, v in kwargs.items():
             self.params[k] = v
         model = model or self.params.get("model")
@@ -652,7 +738,7 @@ class AsyncCompletions:
         self.params = params
         self.router_obj = router_obj
 
-    async def create(self, messages, model=None, **kwargs):
+    async def create(self, messages, model=None, **kwargs: object):
         for k, v in kwargs.items():
             self.params[k] = v
         model = model or self.params.get("model")
@@ -669,15 +755,15 @@ async def acompletion(
     model: str,
     # Optional OpenAI params: see https://platform.openai.com/docs/api-reference/chat/create
     messages: list = [],
-    functions: list | None = None,
+    functions: Sequence[object] | None = None,
     function_call: str | None = None,
     timeout: float | httpx.Timeout | openai.Timeout | None = None,
     temperature: float | None = None,
     top_p: float | None = None,
     n: int | None = None,
     stream: bool | None = None,
-    stream_options: dict | None = None,
-    stop=None,
+    stream_options: Mapping[str, object] | None = None,
+    stop: object = None,
     max_tokens: int | None = None,
     max_completion_tokens: int | None = None,
     modalities: list[ChatCompletionModality] | None = None,
@@ -685,17 +771,17 @@ async def acompletion(
     audio: ChatCompletionAudioParam | None = None,
     presence_penalty: float | None = None,
     frequency_penalty: float | None = None,
-    logit_bias: dict | None = None,
+    logit_bias: Mapping[str, object] | None = None,
     user: str | None = None,
     # openai v1.0+ new params
-    response_format: dict | type[BaseModel] | None = None,
+    response_format: Mapping[str, object] | type[BaseModel] | None = None,
     seed: int | None = None,
     tools: list | None = None,
-    tool_choice: str | dict | None = None,
+    tool_choice: str | Mapping[str, object] | None = None,
     parallel_tool_calls: bool | None = None,
     logprobs: bool | None = None,
     top_logprobs: int | None = None,
-    deployment_id=None,
+    deployment_id: str | None = None,
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"] | None = None,
     verbosity: Literal["low", "medium", "high"] | None = None,
     safety_identifier: str | None = None,
@@ -707,8 +793,8 @@ async def acompletion(
     base_url: str | None = None,
     api_version: str | None = None,
     api_key: str | None = None,
-    model_list: list | None = None,  # pass in a list of api_base,keys, etc.
-    extra_headers: dict | None = None,
+    model_list: Sequence[object] | None = None,  # pass in a list of api_base,keys, etc.
+    extra_headers: Mapping[str, object] | None = None,
     # Optional liteLLM function params
     thinking: AnthropicThinkingParam | None = None,
     web_search_options: OpenAIWebSearchOptions | None = None,
@@ -939,6 +1025,13 @@ async def acompletion(
         "shared_session": shared_session,
         "enable_json_schema_validation": enable_json_schema_validation,
     }
+    if model_list is not None and fallbacks is None:
+        batch_request: Final = cast("Mapping[str, object]", completion_kwargs)  # cast-ok: messages is an untyped list
+        return await acompletion_from_deployments(
+            deployments=deployments_for(model_list, model),
+            request={**without(batch_request, "model_list", "acompletion"), **prompt_overrides},
+            nested_kwargs={**without(request_kwargs, *prompt_overrides, "acompletion"), **prompt_management_marker},
+        )
     if custom_llm_provider is None:
         _, custom_llm_provider, _, _ = get_llm_provider(
             model=model,
@@ -1080,12 +1173,19 @@ def _text_completion_response_from_cached_dict(cached_response_dict: Mapping[str
     return TextCompletionResponse(stream=bool(cached_response_dict.get("stream", False)), **fields)
 
 
-async def _async_streaming(response, model, custom_llm_provider, litellm_params: Mapping[str, object]):
+async def _awaited_stream(pending: Awaitable[object]) -> object:
+    return await pending
+
+
+async def _async_streaming(
+    response: object, model: object, custom_llm_provider: object, litellm_params: Mapping[str, object]
+) -> AsyncIterator[object]:
     try:
         print_verbose(f"received response in _async_streaming: {response}")
-        if asyncio.iscoroutine(response):
-            response = await response
-        async for line in response:
+        resolved: Final = await _awaited_stream(response) if asyncio.iscoroutine(response) else response
+        async for line in (  # pyright: ignore[reportGeneralTypeIssues, reportUnknownVariableType]  # untyped stream
+            resolved
+        ):
             print_verbose(f"line in async streaming: {line}")
             yield line
     except Exception as e:
@@ -1219,14 +1319,14 @@ def admitted_prompt_token_counter(prompt_tokens: int | None) -> Callable[[], int
 
 def mock_completion(
     model: str,
-    messages: list,
+    messages: Sequence[object],
     stream: bool | None = False,
     n: int | None = None,
     mock_response: MOCK_RESPONSE_TYPE | None = "This is a mock request",
     mock_tool_calls: list | None = None,
     mock_timeout: bool | None = False,
-    logging=None,
-    custom_llm_provider=None,
+    logging: LiteLLMLoggingObj | None = None,
+    custom_llm_provider: str | None = None,
     timeout: float | str | httpx.Timeout | None = None,
     prompt_tokens: int | None = None,
     **kwargs,
@@ -1391,8 +1491,11 @@ from litellm.responses.bridge_check import (  # noqa: E402  # re-export at the o
     _resolve_openai_api_base as _resolve_openai_api_base,  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0414  # re-export of moved helper
 )
 from litellm.responses.bridge_check import (
-    bridge_reasoning_effort,
-    str_keyed_mapping,
+    bridge_reasoning_effort,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    drop_refused_extra_body_reasoning,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    serves_only_responses,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    settle_chat_reasoning_effort,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    str_keyed_mapping,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.responses.bridge_check import (  # noqa: E402  # re-export at the old definition site
     responses_api_bridge_check as responses_api_bridge_check,  # pyright: ignore[reportUnknownVariableType]  # noqa: PLC0414  # re-export of moved function
@@ -1401,7 +1504,7 @@ from litellm.responses.bridge_check import (  # noqa: E402  # re-export at the o
 _ANTHROPIC_ONLY_TOOL_KEYS: Final = frozenset({"input_examples", "eager_input_streaming"})
 
 
-def _history_without_unanswered_tool_search_calls(
+def _history_without_unanswered_tool_search_calls(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     messages: Sequence[object], custom_llm_provider: str | None, provider_config: BaseConfig
 ) -> tuple[object, ...] | None:
     from litellm.responses.litellm_completion_transformation.tool_search import (
@@ -1429,7 +1532,7 @@ def _without_anthropic_only_tool_keys(tool: dict[str, object]) -> dict[str, obje
     }
 
 
-def _drop_anthropic_only_tool_keys(tools: list[dict[str, object]] | None) -> list[dict[str, object]] | None:
+def _drop_anthropic_only_tool_keys(tools: list[dict[str, object]] | None) -> list[dict[str, object]] | None:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     if tools is None:
         return None
     return [_without_anthropic_only_tool_keys(tool) if isinstance(tool, dict) else tool for tool in tools]
@@ -1446,7 +1549,7 @@ def _azure_completion_fakes_stream(model: str, base_model: str | None) -> bool:
     )
 
 
-def _completion_fakes_stream(
+def _completion_fakes_stream(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     model: str,
     custom_llm_provider: str | None,
     provider_config: BaseConfig | None,
@@ -1482,7 +1585,7 @@ def _completion_fakes_stream(
     )
 
 
-def _replayed_stream(
+def _replayed_stream(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     response: ModelResponse, logging_obj: LiteLLMLoggingObj, stream_options: Mapping[str, object] | None
 ) -> CustomStreamWrapper:
     hidden_params: Final = get_hidden_params(response)
@@ -1525,7 +1628,7 @@ async def _replayed_when_done(
     return _replayed_answer(await pending, replay)
 
 
-def _replayed_as_stream(
+def _replayed_as_stream(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     dispatched: Awaitable[_DispatchedAnswer] | _DispatchedAnswer,
     replay: Callable[[ModelResponse], CustomStreamWrapper] | None,
 ) -> Awaitable[_DispatchedAnswer] | _DispatchedAnswer:
@@ -1534,6 +1637,10 @@ def _replayed_as_stream(
     if isinstance(dispatched, (ModelResponse, TextCompletionResponse, CustomStreamWrapper)):
         return _replayed_answer(dispatched, replay)
     return _replayed_when_done(dispatched, replay)
+
+
+class _MergesMapping(Protocol):
+    def update(self, other: object, /) -> object: ...
 
 
 class _ProxyAuthHeadersProvider(Protocol):
@@ -1548,11 +1655,13 @@ def _provider_config_items(config: Mapping[str, object]) -> Iterable[tuple[str, 
     return config.items()
 
 
-def _locals_snapshot(values: Mapping[str, object]) -> Mapping[str, object]:
-    return values
+def _completion_arguments(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
+    values: Mapping[str, object],
+) -> Mapping[str, object]:
+    return {name: value for name, value in values.items() if name in _COMPLETION_PARAMETERS}
 
 
-def _record_agentic_loop_params(
+def _record_agentic_loop_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     logging_obj: object, requested_model: str, custom_llm_provider: str, owns_agentic_loop: bool
 ) -> None:
     if not owns_agentic_loop or not isinstance(logging_obj, LiteLLMLoggingObj):
@@ -1570,6 +1679,15 @@ def _dispatch_client_http(ctx: CompletionDispatchContext) -> HTTPHandler | Async
     return ctx.client
 
 
+def _completion_supports_httpx_timeout(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
+    custom_llm_provider: str,
+) -> bool:
+    return (
+        supports_httpx_timeout(custom_llm_provider)
+        or ProviderConfigManager.get_custom_llm_handler(custom_llm_provider) is None
+    )
+
+
 def _dispatch_client_azure(
     ctx: CompletionDispatchContext,
 ) -> openai.AzureOpenAI | openai.AsyncAzureOpenAI | HTTPHandler | AsyncHTTPHandler | None:
@@ -1580,7 +1698,7 @@ def _dispatch_client_openai(ctx: CompletionDispatchContext) -> openai.OpenAI | o
     return ctx.client
 
 
-def _complete_azure(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_azure(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     _azure_detection_model: Final = ctx._azure_detection_model
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
@@ -1590,14 +1708,30 @@ def _complete_azure(ctx: CompletionDispatchContext) -> _CompletionDispatchResult
     custom_llm_provider: Final = ctx.custom_llm_provider
     extra_headers: Final = ctx.extra_headers
     headers = ctx.headers
-    litellm_params: Final = ctx.litellm_params
+    caller_azure_ad_token: Final = str_param(
+        as_str_mapping((as_str_mapping(ctx.litellm_params.get("proxy_server_request")) or {}).get("body")) or {},
+        "azure_ad_token",
+    )
+    caller_sent_azure_ad_token: Final = (
+        caller_azure_ad_token is not None and caller_azure_ad_token == ctx.litellm_params.get("azure_ad_token")
+    )
+    litellm_params: Final = (
+        {**ctx.litellm_params, "azure_ad_token": None, "azure_ad_token_provider": None}
+        if api_key and not caller_sent_azure_ad_token and has_explicit_azure_entra_credentials(ctx.litellm_params)
+        else ctx.litellm_params
+    )
     logger_fn: Final = ctx.logger_fn
     logging: Final = ctx.logging
     max_retries: Final = ctx.max_retries
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    extra_body: Final = as_str_mapping(ctx.optional_params.get("extra_body"))
+    optional_params: Final = (
+        {**ctx.optional_params, "extra_body": without(extra_body, "azure_ad_token")}
+        if extra_body is not None and "azure_ad_token" in extra_body
+        else {**ctx.optional_params}
+    )
     timeout: Final = ctx.timeout
 
     dynamic_params = False
@@ -1619,17 +1753,16 @@ def _complete_azure(ctx: CompletionDispatchContext) -> _CompletionDispatchResult
         )
     )
 
-    api_key = (
-        api_key
-        or litellm.api_key
-        or litellm.azure_key
-        or get_secret_str("AZURE_OPENAI_API_KEY")
-        or get_secret_str("AZURE_API_KEY")
-    )
+    if not api_key and not has_explicit_azure_entra_credentials(litellm_params):
+        api_key = (
+            litellm.api_key
+            or litellm.azure_key
+            or get_secret_str("AZURE_OPENAI_API_KEY")
+            or get_secret_str("AZURE_API_KEY")
+        )
 
-    azure_ad_token: Final = optional_params.get("extra_body", {}).pop("azure_ad_token", None) or get_secret_str(
-        "AZURE_AD_TOKEN"
-    )
+    request_azure_ad_token: Final = str_param(extra_body, "azure_ad_token") if extra_body is not None else None
+    azure_ad_token: Final = None if ctx.api_key else request_azure_ad_token or get_secret_str("AZURE_AD_TOKEN")
 
     azure_ad_token_provider_value: Final = litellm_params.get("azure_ad_token_provider", None)
     azure_ad_token_provider: Final = azure_ad_token_provider_value if callable(azure_ad_token_provider_value) else None
@@ -1718,7 +1851,7 @@ def _complete_azure(ctx: CompletionDispatchContext) -> _CompletionDispatchResult
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_azure_text(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_azure_text(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -1732,7 +1865,7 @@ def _complete_azure_text(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     timeout: Final = ctx.timeout
 
     api_type: Final = get_secret_str("AZURE_API_TYPE") or "azure"
@@ -1812,7 +1945,7 @@ def _complete_azure_text(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     return response
 
 
-def _complete_deepseek(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_deepseek(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -1863,7 +1996,9 @@ def _complete_deepseek(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     return response
 
 
-def _complete_azure_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_azure_ai(
+    ctx: CompletionDispatchContext,
+) -> _CompletionDispatchResult | AsyncIterator[ModelResponseStream]:
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -1885,6 +2020,8 @@ def _complete_azure_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     from litellm.llms.azure_ai.common_utils import AzureFoundryModelInfo
 
     azure_ai_route: Final = AzureFoundryModelInfo.get_azure_ai_route(model)
+    if azure_ai_route == "agents" or not has_explicit_azure_entra_credentials(litellm_params):
+        api_key = AzureFoundryModelInfo.get_api_key(api_key)
 
     # Check if this is an agents route - model format: azure_ai/agents/<agent_id>
     if azure_ai_route == "agents":
@@ -1895,8 +2032,6 @@ def _complete_azure_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
             raise ValueError(
                 "Azure AI Agents requests require an api_base. Set `api_base` or the AZURE_AI_API_BASE env var."
             )
-        api_key = AzureFoundryModelInfo.get_api_key(api_key)
-
         response = AzureAIAgentsConfig.completion(
             model=model,
             messages=messages,
@@ -1920,8 +2055,6 @@ def _complete_azure_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
             raise ValueError(
                 "Azure Anthropic requests require an api_base. Set `api_base` or the AZURE_AI_API_BASE env var."
             )
-        api_key = AzureFoundryModelInfo.get_api_key(api_key)
-
         if api_base:
             api_base = azure_anthropic_messages_url(api_base)
 
@@ -1955,9 +2088,6 @@ def _complete_azure_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     else:
         # Non-Claude models use standard Azure AI flow
         api_base = AzureFoundryModelInfo.get_api_base(api_base)
-        # set API KEY
-        api_key = AzureFoundryModelInfo.get_api_key(api_key)
-
         headers = headers or litellm.headers
 
         if extra_headers is not None:
@@ -2016,7 +2146,7 @@ def _validate_vispark_api_key(provider: str | None, api_key: str | None, model: 
         )
 
 
-def _complete_text_completion_openai(
+def _complete_text_completion_openai(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -2044,6 +2174,8 @@ def _complete_text_completion_openai(
         or get_secret("OPENAI_API_BASE")
         or "https://api.openai.com/v1"
     )
+    if (missing_key_error := _missing_provider_key_error(ctx)) is not None:
+        raise missing_key_error
 
     openai.api_version = None
     # set API KEY
@@ -2052,7 +2184,7 @@ def _complete_text_completion_openai(
 
     api_key = api_key or litellm.api_key or litellm.openai_key or get_secret("OPENAI_API_KEY")
 
-    headers = headers or litellm.headers
+    headers = with_canonical_authorization(custom_llm_provider, headers or litellm.headers)
 
     ## LOAD CONFIG - if set
     config: Final = litellm.OpenAITextCompletionConfig.get_config()
@@ -2100,7 +2232,7 @@ def _complete_text_completion_openai(
     return _response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_fireworks_ai(
+def _complete_fireworks_ai(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -2157,7 +2289,7 @@ def _complete_fireworks_ai(
     return response
 
 
-def _complete_together_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_together_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2207,7 +2339,7 @@ def _complete_together_ai(ctx: CompletionDispatchContext) -> _CompletionDispatch
     return response
 
 
-def _complete_heroku(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_heroku(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2257,7 +2389,7 @@ def _complete_heroku(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     return response
 
 
-def _complete_ragflow(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_ragflow(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2307,7 +2439,7 @@ def _complete_ragflow(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     return response
 
 
-def _complete_scaledown(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_scaledown(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     try:
         return base_llm_http_handler.completion(
             model=ctx.model,
@@ -2340,7 +2472,7 @@ def _complete_scaledown(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
         raise
 
 
-def _complete_xai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_xai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2391,7 +2523,7 @@ def _complete_xai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     return response
 
 
-def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -2453,7 +2585,7 @@ def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_opencode_go(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_opencode_go(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     return base_llm_http_handler.completion(  # pyright: ignore[reportUnknownMemberType]  # shared legacy handler has untyped request mappings
         model=ctx.model,
         stream=ctx.stream,
@@ -2474,7 +2606,7 @@ def _complete_opencode_go(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_bedrock_mantle(
+def _complete_bedrock_mantle(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -2520,7 +2652,7 @@ def _complete_bedrock_mantle(
     )
 
 
-def _complete_a2a(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_a2a(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -2583,7 +2715,7 @@ def _complete_a2a(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_gigachat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_gigachat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key = ctx.api_key
@@ -2645,7 +2777,7 @@ def _complete_gigachat(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     return response
 
 
-def _complete_sap(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_sap(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2691,7 +2823,7 @@ def _complete_sap(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_aiohttp_openai(
+def _complete_aiohttp_openai(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     if http2_enabled():
@@ -2752,7 +2884,7 @@ def _complete_aiohttp_openai(
     )
 
 
-def _complete_cometapi(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_cometapi(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -2801,7 +2933,7 @@ def _complete_cometapi(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     return response
 
 
-def _complete_minimax(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_minimax(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -2847,7 +2979,7 @@ def _complete_minimax(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     return response
 
 
-def _complete_hosted_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_hosted_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2891,17 +3023,74 @@ def _complete_hosted_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatch
     return response
 
 
-def _complete_custom_openai(
+def _openai_key_fallback(custom_llm_provider: str | None) -> str | None:
+    if JSONProviderRegistry.exists(custom_llm_provider or ""):
+        return None
+    return litellm.openai_key or get_secret_str("OPENAI_API_KEY")
+
+
+def _missing_provider_key_error(ctx: CompletionDispatchContext) -> AuthenticationError | None:
+    if ctx.custom_llm_provider == "bigmodel" and not ctx.api_key:
+        return AuthenticationError(
+            message="Set BIGMODEL_API_KEY or pass api_key", llm_provider="bigmodel", model=ctx.model
+        )
+    return missing_json_provider_key_error(
+        ctx.custom_llm_provider,
+        ctx.model,
+        ctx.api_key,
+        isinstance(_dispatch_client_openai(ctx), openai.OpenAI | openai.AsyncOpenAI),
+        _FORWARDED_HEADERS_ADAPTER.validate_python(ctx.headers or litellm.headers),
+    )
+
+
+def _openai_sdk_client_with_provider_bearer(
+    client: openai.OpenAI | openai.AsyncOpenAI,
+    api_base: str | None,
+    token: str,
+    model: str,
+) -> openai.OpenAI | openai.AsyncOpenAI:
+    if getattr(client, "workload_identity", None) is not None:
+        raise AuthenticationError(
+            message="OAuth client credentials cannot be combined with OpenAI SDK workload identity.",
+            llm_provider="openai",
+            model=model,
+        )
+    return client.with_options(
+        api_key=token,
+        base_url=api_base,
+        set_default_headers={
+            name: value
+            for name, value in oauth_credential_free_headers(client.default_headers).items()
+            if isinstance(value, str)
+        },
+    )
+
+
+def _complete_custom_openai(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
-    client: Final = _dispatch_client_http(ctx)
+    oauth_token: Final = (
+        provider_oauth_token(ctx.litellm_params, api_base=api_base, provider=ctx.custom_llm_provider, model=ctx.model)
+        if ctx.custom_llm_provider in ("openai", "custom_openai")
+        else None
+    )
+    supplied_client: Final = _dispatch_client_http(ctx)
+    client: Final = (
+        _openai_sdk_client_with_provider_bearer(supplied_client, api_base, oauth_token, ctx.model)
+        if oauth_token is not None and isinstance(supplied_client, (openai.OpenAI, openai.AsyncOpenAI))
+        else supplied_client
+    )
     custom_llm_provider: Final = ctx.custom_llm_provider
     custom_prompt_dict: Final = ctx.custom_prompt_dict
-    extra_headers = ctx.extra_headers
-    headers = ctx.headers
+    configured_extra_headers: Final = with_canonical_authorization(custom_llm_provider, ctx.extra_headers)
+    extra_headers = (
+        oauth_credential_free_headers(_FORWARDED_HEADERS_ADAPTER.validate_python(configured_extra_headers))
+        if oauth_token is not None
+        else configured_extra_headers
+    )
     litellm_params: Final = ctx.litellm_params
     logger_fn: Final = ctx.logger_fn
     logging: Final = ctx.logging
@@ -2918,6 +3107,8 @@ def _complete_custom_openai(
 
     # for deepinfra/perplexity/anyscale/groq/friendliai we check in get_llm_provider and pass in the api base from there
     api_base = _resolve_openai_api_base(api_base)
+    if oauth_token is None and (missing_key_error := _missing_provider_key_error(ctx)) is not None:
+        raise missing_key_error
     _validate_vispark_api_key(
         custom_llm_provider,
         api_key,
@@ -2925,11 +3116,6 @@ def _complete_custom_openai(
         has_client=isinstance(client, (openai.OpenAI, openai.AsyncOpenAI))
         and not get_secret_bool("EXPERIMENTAL_OPENAI_BASE_LLM_HTTP_HANDLER"),
     )
-
-    if custom_llm_provider == "bigmodel" and not api_key:
-        raise litellm.AuthenticationError(
-            message="Set BIGMODEL_API_KEY or pass api_key", llm_provider="bigmodel", model=model
-        )
     organization = (
         organization
         or (None if custom_llm_provider == "bigmodel" else litellm.organization or get_secret("OPENAI_ORGANIZATION"))
@@ -2938,13 +3124,14 @@ def _complete_custom_openai(
     openai.organization = organization
     # set API KEY
     api_key = (
-        api_key
+        oauth_token
+        or api_key
         or litellm.api_key  # for deepinfra/perplexity/anyscale/friendliai we check in get_llm_provider and pass in the api key from there
-        or litellm.openai_key
-        or get_secret("OPENAI_API_KEY")
+        or _openai_key_fallback(custom_llm_provider)
     )
 
-    headers = headers or litellm.headers
+    configured_headers: Final = with_canonical_authorization(custom_llm_provider, ctx.headers or litellm.headers)
+    headers = oauth_credential_free_headers(configured_headers) if oauth_token is not None else configured_headers
 
     # Add GitHub Copilot headers (same as /responses endpoint does)
     if custom_llm_provider == "github_copilot":
@@ -2977,7 +3164,7 @@ def _complete_custom_openai(
             headers = dict[str, object](copilot_headers)  # rebind-ok: pin App headers in both transports
 
     use_base_llm_http_handler: Final = get_secret_bool("EXPERIMENTAL_OPENAI_BASE_LLM_HTTP_HANDLER")
-    request_headers: Final = cast("dict[str, object] | None", headers)  # cast-ok: untyped request header boundary
+    request_headers: Final = headers
     attribution_source: Final = (
         provider_config if provider_config is not None else JSONProviderRegistry.get(custom_llm_provider)
     )
@@ -3025,7 +3212,7 @@ def _complete_custom_openai(
                 stream=stream,
                 api_key=api_key,
                 headers=outbound_headers,
-                client=client,
+                client=supplied_client,
                 provider_config=provider_config,
             )
         else:
@@ -3071,7 +3258,7 @@ def _complete_custom_openai(
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_mistral(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_mistral(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -3113,7 +3300,7 @@ def _complete_mistral(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     )
 
 
-def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3167,7 +3354,7 @@ def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return model_response
 
 
-def _complete_anthropic_text(
+def _complete_anthropic_text(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -3222,7 +3409,7 @@ def _complete_anthropic_text(
     )
 
 
-def _complete_anthropic(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_anthropic(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -3288,7 +3475,7 @@ def _complete_anthropic(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return response
 
 
-def _complete_nlp_cloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_nlp_cloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3338,7 +3525,7 @@ def _complete_nlp_cloud(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_aleph_alpha(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_aleph_alpha(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
     litellm_params: Final = ctx.litellm_params
@@ -3387,7 +3574,7 @@ def _complete_aleph_alpha(ctx: CompletionDispatchContext) -> _CompletionDispatch
     return model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_cohere_chat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_cohere_chat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3452,7 +3639,7 @@ def _complete_cohere_chat(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
     custom_prompt_dict: Final = ctx.custom_prompt_dict
@@ -3463,6 +3650,7 @@ def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     model: Final = ctx.model
     model_response: Final = ctx.model_response
     optional_params: Final = ctx.optional_params
+    timeout: Final = ctx.timeout
 
     maritalk_key: Final = api_key or litellm.maritalk_key or get_secret("MARITALK_API_KEY") or litellm.api_key
 
@@ -3480,12 +3668,13 @@ def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
         encoding=_get_encoding(),
         api_key=maritalk_key,
         logging_obj=logging,
+        timeout=timeout,
         custom_llm_provider="maritalk",
         custom_prompt_dict=custom_prompt_dict,
     )
 
 
-def _complete_amazon_nova(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_amazon_nova(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     api_key = ctx.api_key
     custom_llm_provider: Final = ctx.custom_llm_provider
@@ -3521,7 +3710,7 @@ def _complete_amazon_nova(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_huggingface(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_huggingface(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3564,7 +3753,7 @@ def _complete_huggingface(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_oci(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_oci(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3599,7 +3788,7 @@ def _complete_oci(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_compactifai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_compactifai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -3641,7 +3830,7 @@ def _complete_compactifai(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base: Final = ctx.api_base
     litellm_params: Final = ctx.litellm_params
     logger_fn: Final = ctx.logger_fn
@@ -3675,7 +3864,7 @@ def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_databricks(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_databricks(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = DatabricksBase.resolve_api_base(ctx.api_base)
     api_key: Final = DatabricksBase.resolve_api_key(ctx.api_key)
@@ -3733,7 +3922,7 @@ def _complete_databricks(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     return response
 
 
-def _complete_datarobot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_datarobot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -3770,7 +3959,7 @@ def _complete_datarobot(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     )
 
 
-def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -3818,7 +4007,7 @@ def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchR
         if k == "extra_body":
             # we use openai 'extra_body' to pass openrouter specific params - transforms, route, models
             if "extra_body" in optional_params:
-                optional_params[k].update(v)
+                require_attributes(optional_params[k], _MergesMapping, "update").update(v)
             else:
                 optional_params[k] = v
         elif k not in optional_params:
@@ -3849,7 +4038,7 @@ def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     return response
 
 
-def _complete_nadir(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_nadir(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base: Final = ctx.api_base or litellm.api_base or get_secret_str("NADIR_API_BASE") or NADIR_DEFAULT_API_BASE
     api_key: Final = ctx.api_key
 
@@ -3876,7 +4065,7 @@ def _complete_nadir(ctx: CompletionDispatchContext) -> _CompletionDispatchResult
     return response
 
 
-def _complete_vercel_ai_gateway(
+def _complete_vercel_ai_gateway(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -3925,7 +4114,7 @@ def _complete_vercel_ai_gateway(
         if k == "extra_body":
             # we use openai 'extra_body' to pass vercel specific params - providerOptions
             if "extra_body" in optional_params:
-                optional_params[k].update(v)
+                require_attributes(optional_params[k], _MergesMapping, "update").update(v)
             else:
                 optional_params[k] = v
         elif k not in optional_params:
@@ -3956,7 +4145,7 @@ def _complete_vercel_ai_gateway(
     return response
 
 
-def _complete_edenai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_edenai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base: Final = litellm.EdenAIChatConfig.get_api_base(ctx.api_base)
     api_key: Final = litellm.EdenAIChatConfig.get_api_key(ctx.api_key or litellm.api_key)
     response: Final = base_llm_http_handler.completion(
@@ -3982,7 +4171,7 @@ def _complete_edenai(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     return response
 
 
-def _complete_fal_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_fal_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     if ctx.stream:
         raise litellm.FalAIError(
             status_code=400,
@@ -4013,7 +4202,7 @@ def _complete_fal_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     return response
 
 
-def _complete_vertex_ai_beta(
+def _complete_vertex_ai_beta(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4028,7 +4217,7 @@ def _complete_vertex_ai_beta(
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     timeout: Final = ctx.timeout
 
     vertex_ai_project: Final = (
@@ -4081,7 +4270,7 @@ def _complete_vertex_ai_beta(
     )
 
 
-def _complete_vertex_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_vertex_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     client: Final = _dispatch_client_http(ctx)
@@ -4094,7 +4283,7 @@ def _complete_vertex_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     stream: Final = ctx.stream
     timeout: Final = ctx.timeout
 
@@ -4266,7 +4455,7 @@ def _complete_vertex_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_predibase(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_predibase(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -4277,7 +4466,7 @@ def _complete_predibase(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     timeout: Final = ctx.timeout
 
     tenant_id: Final = (
@@ -4325,7 +4514,7 @@ def _complete_predibase(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return _model_response
 
 
-def _complete_text_completion_codestral(
+def _complete_text_completion_codestral(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4337,7 +4526,7 @@ def _complete_text_completion_codestral(
     logging: Final = ctx.logging
     messages: Final = ctx.messages
     model: Final = ctx.model
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     stream: Final = ctx.stream
     timeout: Final = ctx.timeout
 
@@ -4375,7 +4564,7 @@ def _complete_text_completion_codestral(
     return _model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_text_completion_inception(
+def _complete_text_completion_inception(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4389,7 +4578,7 @@ def _complete_text_completion_inception(
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     text_completion: Final = ctx.text_completion
     timeout: Final = ctx.timeout
 
@@ -4437,7 +4626,7 @@ def _complete_text_completion_inception(
     return _response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_sagemaker_chat(
+def _complete_sagemaker_chat(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4474,7 +4663,7 @@ def _complete_sagemaker_chat(
     )
 
 
-def _complete_sagemaker(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_sagemaker(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     custom_prompt_dict: Final = ctx.custom_prompt_dict
     hf_model_name: Final = ctx.hf_model_name
@@ -4508,6 +4697,7 @@ _OLLAMA_EMBEDDING_HEADERS_ADAPTER: Final = TypeAdapter(dict[str, str])
 _MODEL_INFO_ADAPTER: Final = TypeAdapter(Mapping[str, object])
 _RESPONSE_HEADERS_ADAPTER: Final = TypeAdapter(dict[str, object])
 _REQUEST_KWARGS_ADAPTER: Final = TypeAdapter(Mapping[str, object])
+_FORWARDED_HEADERS_ADAPTER: Final = TypeAdapter[Mapping[str, object] | None](Mapping[str, object] | None)
 _PROVIDER_ROUTING_HINTS: Final = TypeAdapter(ProviderRoutingHints)
 _BASE_URL_HINT: Final = TypeAdapter(BaseUrlRoutingHint)
 _OPAQUE_VALUE_ADAPTER: Final = TypeAdapter(object)
@@ -4568,7 +4758,7 @@ def _native_output_attempt_timeout(
     return retry_timeout
 
 
-def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -4581,7 +4771,7 @@ def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     messages: Final = ctx.messages
     model = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     provider_config = ctx.provider_config
     shared_session: Final = ctx.shared_session
     stream: Final = ctx.stream
@@ -4640,6 +4830,8 @@ def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     elif bedrock_route == "converse":
         model = without_bedrock_route_prefix(model)
         converse_model: Final = model
+        extra_body_drops: Final = frozenset(additional_drop_params or ())
+        converse_params: Final = _OPTIONAL_PARAMS_ADAPTER.validate_python(optional_params)
 
         def converse_attempt(fallback: NativeOutputFallback | None) -> NativeOutputAttemptResult:
             return bedrock_converse_chat_completion.completion(
@@ -4647,7 +4839,9 @@ def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
                 messages=messages,
                 custom_prompt_dict=custom_prompt_dict,
                 model_response=model_response,
-                optional_params=optional_params if fallback is None else dict(fallback.optional_params),
+                optional_params=AmazonConverseConfig.without_extra_body_fields(
+                    converse_params if fallback is None else fallback.optional_params, extra_body_drops
+                ),
                 litellm_params=litellm_params if fallback is None else dict(fallback.litellm_params),
                 logger_fn=logger_fn,
                 encoding=_get_encoding(),
@@ -4660,7 +4854,6 @@ def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
                 api_key=api_key,
             )
 
-        converse_params: Final = _OPTIONAL_PARAMS_ADAPTER.validate_python(optional_params)
         converse_uses_native_output: Final = AmazonConverseConfig().uses_native_output(
             converse_model, converse_params, litellm_params
         )
@@ -4743,7 +4936,7 @@ def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     return response
 
 
-def _complete_watsonx(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_watsonx(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -4780,7 +4973,7 @@ def _complete_watsonx(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     )
 
 
-def _complete_watsonx_text(
+def _complete_watsonx_text(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4793,7 +4986,7 @@ def _complete_watsonx_text(
     messages: Final = ctx.messages
     model: Final = ctx.model
     model_response: Final = ctx.model_response
-    optional_params: Final = ctx.optional_params
+    optional_params: Final = ctx.unnarrowed_optional_params
     shared_session: Final = ctx.shared_session
     stream: Final = ctx.stream
     timeout: Final = ctx.timeout
@@ -4857,7 +5050,7 @@ def _complete_watsonx_text(
     )
 
 
-def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     custom_prompt_dict = ctx.custom_prompt_dict
     litellm_params: Final = ctx.litellm_params
     logger_fn: Final = ctx.logger_fn
@@ -4894,7 +5087,7 @@ def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     return model_response
 
 
-def _complete_ollama(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_ollama(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -4934,7 +5127,7 @@ def _complete_ollama(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     )
 
 
-def _complete_ollama_chat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_ollama_chat(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -4976,7 +5169,7 @@ def _complete_ollama_chat(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_triton(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_triton(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -5012,7 +5205,7 @@ def _complete_triton(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     )
 
 
-def _complete_cloudflare(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_cloudflare(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -5051,7 +5244,7 @@ def _complete_cloudflare(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     )
 
 
-def _complete_petals(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_petals(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     client: Final = _dispatch_client_http(ctx)
     litellm_params: Final = ctx.litellm_params
@@ -5091,7 +5284,7 @@ def _complete_petals(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     return model_response
 
 
-def _complete_snowflake(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_snowflake(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -5144,7 +5337,7 @@ def _complete_snowflake(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return response
 
 
-def _complete_gradient_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_gradient_ai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -5179,7 +5372,7 @@ def _complete_gradient_ai(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_gdc(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_gdc(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -5218,7 +5411,7 @@ def _complete_gdc(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_bytez(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_bytez(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key = ctx.api_key
@@ -5258,7 +5451,7 @@ def _complete_bytez(ctx: CompletionDispatchContext) -> _CompletionDispatchResult
     return response
 
 
-def _complete_lemonade(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_lemonade(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key = ctx.api_key
@@ -5298,7 +5491,7 @@ def _complete_lemonade(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     return response
 
 
-def _complete_ovhcloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_ovhcloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -5349,7 +5542,7 @@ def _custom_api_first_output(resp: httpx.Response | None) -> str:
     return resp.json()["data"][0]["output"][0]
 
 
-def _complete_custom(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_custom(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base: Final = ctx.api_base
     headers: Final = ctx.headers
     kwargs: Final = ctx.kwargs
@@ -5381,7 +5574,7 @@ def _complete_custom(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     )
 
     """
-    prompt: Final = " ".join([message["content"] for message in messages])
+    prompt: Final = joined(" ", [subscript(message, "content") for message in messages])
     resp: Final = litellm.module_level_client.post(
         url,
         headers=headers,
@@ -5418,7 +5611,7 @@ def _complete_custom(ctx: CompletionDispatchContext) -> _CompletionDispatchResul
     return model_response
 
 
-def _complete_custom_providers(
+def _complete_custom_providers(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -5478,7 +5671,7 @@ def _complete_custom_providers(
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_langgraph(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_langgraph(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -5527,7 +5720,7 @@ def _complete_langgraph(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     )
 
 
-def _complete_microsoft_365_copilot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_microsoft_365_copilot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     from litellm.llms.microsoft_365_copilot.chat.handler import acompletion, completion
     from litellm.llms.microsoft_365_copilot.common_utils import as_secret_fields
 
@@ -5577,7 +5770,7 @@ def _complete_microsoft_365_copilot(ctx: CompletionDispatchContext) -> _Completi
     )
 
 
-def _complete_langflow(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_langflow(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -5626,19 +5819,65 @@ def _complete_langflow(ctx: CompletionDispatchContext) -> _CompletionDispatchRes
     )
 
 
-def _responses_bridge_optional_params(
+def _bridge_params_without_unretrievable_background_run(
     optional_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
+    *,
+    streams_upstream: bool | None,
+    routing_kwargs: Mapping[str, object],
+    model: str,
+    custom_llm_provider: str,
+    api_base: str | None,
+    deployment_model_info: Mapping[str, object] | None,
+) -> dict[str, object]:  # mutable-ok: completion's optional_params, which the Responses bridge takes
+    from litellm.completion_extras.litellm_responses_transformation.transformation import (
+        requests_background_run,
+        unretrievable_background_run,
+        without_background,
+    )
+    from litellm.litellm_core_utils.tool_fields import drop_policy
+    from litellm.responses.main import native_responses_dispatch
+
+    if not requests_background_run(optional_params):
+        return optional_params
+    dispatch: Final = native_responses_dispatch(
+        f"{custom_llm_provider}/{model}", custom_llm_provider, deployment_model_info, api_base
+    )
+    if dispatch is None:
+        return optional_params
+    extra_body: Final = as_str_mapping(optional_params.get("extra_body")) or {}
+    if extra_body.get("stream", streams_upstream) is True and not dispatch.fakes_stream():
+        return optional_params
+    if drop_policy(routing_kwargs).drops("background"):
+        return without_background(optional_params)
+    if dispatch.starts_background_runs():
+        raise unretrievable_background_run(model, custom_llm_provider)
+    return optional_params
+
+
+def _responses_bridge_optional_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
+    mapped_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
     summary_alias: object,
     requested: RequestedReasoningEffort,
     *,
+    streams_upstream: bool | None,
+    routing_kwargs: Mapping[str, object],
     custom_llm_provider: str,
     model: str,
     base_model: str | None,
     api_base: str | None,
+    reached_api_base: str | None,
     deployment_model_info: Mapping[str, object] | None,
     drop_params: bool,
-    additional_drop_params: object,
 ) -> dict[str, object]:  # mutable-ok: completion's optional_params, which the Responses bridge takes
+    optional_params: Final = _bridge_params_without_unretrievable_background_run(
+        mapped_params,
+        streams_upstream=streams_upstream,
+        routing_kwargs=routing_kwargs,
+        model=model,
+        custom_llm_provider=custom_llm_provider,
+        api_base=reached_api_base,
+        deployment_model_info=deployment_model_info,
+    )
     if isinstance(requested, dict):
         from litellm.responses.utils import (
             RefusedReasoningFields,
@@ -5656,7 +5895,7 @@ def _responses_bridge_optional_params(
             api_base=api_base,
             deployment_model_info=deployment_model_info,
             drop_params=drop_params,
-            additional_drop_params=additional_drop_params,
+            additional_drop_params=routing_kwargs.get("additional_drop_params"),
         )
         if isinstance(bridged_reasoning, RefusedReasoningFields):
             raise_refused_reasoning_fields(bridged_reasoning, model, custom_llm_provider)
@@ -5671,7 +5910,7 @@ def _responses_bridge_optional_params(
     return {**optional_params, "reasoning_effort": {"effort": kept_effort, "summary": summary_alias}}
 
 
-def _complete_databricks_agent(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_databricks_agent(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     from litellm.llms.databricks.agent.transformation import DatabricksAgentConfig
 
     api_base, api_key = DatabricksAgentConfig.resolve_api_base_and_key(
@@ -5703,14 +5942,14 @@ def _complete_databricks_agent(ctx: CompletionDispatchContext) -> _CompletionDis
 def completion(
     model: str,
     # Optional OpenAI params: see https://platform.openai.com/docs/api-reference/chat/create
-    messages: list = [],
+    messages: Sequence[object] = [],
     timeout: float | str | httpx.Timeout | openai.Timeout | None = None,
     temperature: float | None = None,
     top_p: float | None = None,
     n: int | None = None,
     stream: bool | None = None,
-    stream_options: dict | None = None,
-    stop=None,
+    stream_options: Mapping[str, object] | None = None,
+    stop: object = None,
     max_completion_tokens: int | None = None,
     max_tokens: int | None = None,
     modalities: list[ChatCompletionModality] | None = None,
@@ -5718,42 +5957,42 @@ def completion(
     audio: ChatCompletionAudioParam | None = None,
     presence_penalty: float | None = None,
     frequency_penalty: float | None = None,
-    logit_bias: dict | None = None,
+    logit_bias: Mapping[str, object] | None = None,
     user: str | None = None,
     # openai v1.0+ new params
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"] | None = None,
     verbosity: Literal["low", "medium", "high"] | None = None,
-    response_format: dict | type[BaseModel] | None = None,
+    response_format: Mapping[str, object] | type[BaseModel] | None = None,
     seed: int | None = None,
-    tools: list | None = None,
-    tool_choice: str | dict | None = None,
+    tools: Sequence[object] | None = None,
+    tool_choice: str | Mapping[str, object] | None = None,
     logprobs: bool | None = None,
     top_logprobs: int | None = None,
     parallel_tool_calls: bool | None = None,
     web_search_options: OpenAIWebSearchOptions | None = None,
     include_server_side_tool_invocations: bool | None = None,
-    deployment_id=None,
-    extra_headers: dict | None = None,
+    deployment_id: str | None = None,
+    extra_headers: Mapping[str, object] | None = None,
     safety_identifier: str | None = None,
     service_tier: str | None = None,
     store: bool | None = None,
     prompt_cache_key: str | None = None,
     prompt_cache_retention: str | None = None,
     # soon to be deprecated params by OpenAI
-    functions: list | None = None,
+    functions: Sequence[object] | None = None,
     function_call: str | None = None,
     # set api_base, api_version, api_key
     base_url: str | None = None,
     api_version: str | None = None,
     api_key: str | None = None,
-    model_list: list | None = None,  # pass in a list of api_base,keys, etc.
+    model_list: Sequence[object] | None = None,  # pass in a list of api_base,keys, etc.
     # Optional liteLLM function params
     thinking: AnthropicThinkingParam | None = None,
     # Session management
     shared_session: Optional["ClientSession"] = None,
     # Per-request JSON schema validation (overrides litellm.enable_json_schema_validation)
     enable_json_schema_validation: bool | None = None,
-    **kwargs,
+    **kwargs: object,
 ) -> ModelResponse | CustomStreamWrapper:
     """
     Perform a completion() using any of litellm supported llms (example gpt-4, gpt-3.5-turbo, claude-2, command-nightly)
@@ -5804,15 +6043,15 @@ def completion(
     if model is None:
         raise ValueError("model param not passed in.")
     # validate messages
-    messages = validate_and_fix_openai_messages(
+    messages = validate_and_fix_openai_messages(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         messages=messages, model=model, request_kwargs=_REQUEST_KWARGS_ADAPTER.validate_python(kwargs)
     )
-    tools = validate_and_fix_openai_tools(tools=tools)
+    tools = validate_and_fix_openai_tools(tools=tools)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     # validate tool_choice
-    requested_tool_choice: Final = cast(  # cast-ok: widening an untyped dict to object is always sound
+    requested_tool_choice: Final = cast(  # cast-ok: widening an untyped dict to object is always sound  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         object, tool_choice
     )
-    tool_choice = validate_chat_completion_tool_choice(
+    tool_choice = validate_chat_completion_tool_choice(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         tool_choice=tool_choice,
         model=model,
         drop_params=drops_unsupported_params(
@@ -5820,29 +6059,33 @@ def completion(
         ),
     )
     # validate optional params
-    stop = validate_openai_optional_params(stop=stop)
-    thinking = validate_and_fix_thinking_param(thinking=thinking)
+    stop = validate_openai_optional_params(stop=stop)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    thinking = validate_and_fix_thinking_param(thinking=thinking)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
     ######### unpacking kwargs #####################
-    args: Final = _locals_snapshot(locals())
-    supplemental_params: Final = _supplemental_provider_params(
+    args: Final = _completion_arguments(locals())  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    supplemental_params: Final = _supplemental_provider_params(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         _REQUEST_KWARGS_ADAPTER.validate_python({**kwargs, "extra_headers": extra_headers}), model
     )
-    for dropped_key in supplemental_params.dropped_keys:
+    for dropped_key in supplemental_params.dropped_keys:  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         kwargs.pop(dropped_key)
 
     # Set by the responses->completion fallback so completion() does not bridge
     # back to the Responses API: that round-trip mutually recurses forever for a
     # model whose model_cost mode is "responses" but whose provider has no
-    # Responses API config (get_provider_responses_api_config -> None).
-    skip_responses_api_bridge: Final = kwargs.pop("_skip_responses_api_bridge", False)
+    # Responses API config (get_provider_responses_api_config -> None). A route
+    # with no chat endpoint bridges anyway, since its native Responses config
+    # ends the round-trip.
+    skip_responses_api_bridge: Final = kwargs.pop("_skip_responses_api_bridge", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-    control_options: Final = _resolve_control_options(kwargs, model)
-    replays_stream: Final = stream is True and control_options.fake_stream is True
-    dispatch_stream: Final = False if replays_stream else stream
-    skip_mcp_handler: Final = kwargs.pop("_skip_mcp_handler", False)
+    control_options: Final = _resolve_control_options(kwargs, model)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    replays_stream: Final = stream is True and control_options.fake_stream is True  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    dispatch_stream: Final = False if replays_stream else stream  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    skip_mcp_handler: Final = kwargs.pop("_skip_mcp_handler", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     if not skip_mcp_handler and tools and may_name_litellm_mcp_gateway(tools):  # pyright: ignore[reportUnknownArgumentType]  # untyped tools list
-        from litellm.responses.mcp.chat_completions_handler import acompletion_with_mcp
+        from litellm.responses.mcp.chat_completions_handler import (
+            acompletion_with_mcp,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+        )
 
         return acompletion_with_mcp(  # pyright: ignore[reportReturnType]  # MCP path returns a coroutine that acompletion() awaits; completion()'s sync return type omits it
             model=model,
@@ -5891,103 +6134,115 @@ def completion(
             enable_json_schema_validation=enable_json_schema_validation,
             **kwargs,
         )
-    api_base = kwargs.get("api_base", None)
-    mock_response: Final[MOCK_RESPONSE_TYPE | None] = kwargs.get("mock_response", None)
-    mock_tool_calls: Final = kwargs.get("mock_tool_calls", None)
-    mock_timeout: Final = cast(bool | None, kwargs.get("mock_timeout", None))
-    force_timeout: Final = kwargs.get("force_timeout", 600)  ## deprecated
-    logger_fn: Final = kwargs.get("logger_fn", None)
-    verbose: Final = kwargs.get("verbose", False)
-    custom_llm_provider = kwargs.get("custom_llm_provider", None)
-    litellm_logging_obj: Final = kwargs.get("litellm_logging_obj", None)
-    id: Final = kwargs.get("id", None)
-    metadata: Final = kwargs.get("metadata", None)
-    model_info: Final = kwargs.get("model_info", None)
-    proxy_server_request: Final = kwargs.get("proxy_server_request", None)
-    provider_specific_header: Final = cast(
+    api_base = kwargs.get("api_base", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    mock_response: Final[MOCK_RESPONSE_TYPE | None] = kwargs.get("mock_response", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    mock_tool_calls: Final = kwargs.get("mock_tool_calls", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    mock_timeout: Final = cast(bool | None, kwargs.get("mock_timeout", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    force_timeout: Final = kwargs.get(
+        "force_timeout", 600
+    )  ## deprecated  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    logger_fn: Final = kwargs.get("logger_fn", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    verbose: Final = kwargs.get("verbose", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    custom_llm_provider = kwargs.get("custom_llm_provider", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    litellm_logging_obj: Final = kwargs.get("litellm_logging_obj", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    id: Final = kwargs.get("id", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    metadata: Final = kwargs.get("metadata", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    model_info: Final = kwargs.get("model_info", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    proxy_server_request: Final = kwargs.get("proxy_server_request", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    provider_specific_header: Final = cast(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         ProviderSpecificHeader | Sequence[ProviderSpecificHeader] | None,
         kwargs.get("provider_specific_header", None),
     )
-    headers = kwargs.get("headers", None) or extra_headers
+    headers = kwargs.get("headers", None) or extra_headers  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-    ensure_alternating_roles: Final = cast(  # cast-ok: read from untyped kwargs
-        bool | None, kwargs.get("ensure_alternating_roles", None)
+    ensure_alternating_roles: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            bool | None, kwargs.get("ensure_alternating_roles", None)
+        )
     )
-    user_continue_message: Final = cast(  # cast-ok: read from untyped kwargs
-        ChatCompletionUserMessage | None, kwargs.get("user_continue_message", None)
+    user_continue_message: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            ChatCompletionUserMessage | None, kwargs.get("user_continue_message", None)
+        )
     )
-    assistant_continue_message: Final = cast(  # cast-ok: read from untyped kwargs
-        ChatCompletionAssistantMessage | None, kwargs.get("assistant_continue_message", None)
+    assistant_continue_message: Final = (
+        cast(  # cast-ok: read from untyped kwargs  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            ChatCompletionAssistantMessage | None, kwargs.get("assistant_continue_message", None)
+        )
     )
-    headers = {} if headers is None else dict(headers)
+    headers = {} if headers is None else dict(headers)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     if extra_headers is not None:
         headers.update(extra_headers)
     # Inject proxy auth headers if configured
     if litellm.proxy_auth is not None:
         try:
-            proxy_headers: Final = _proxy_auth_headers(litellm.proxy_auth)
+            proxy_headers: Final = _proxy_auth_headers(litellm.proxy_auth)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             headers.update(proxy_headers)
-        except Exception as e:
+        except Exception as e:  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             verbose_logger.warning("Failed to get proxy auth headers: %s", e)
-    num_retries: Final = kwargs.get(
+    num_retries: Final = kwargs.get(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         "num_retries", None
     )  ## alt. param for 'max_retries'. Use this to pass retries w/ instructor.
-    max_retries = kwargs.get("max_retries", None)
-    cooldown_time: Final = kwargs.get("cooldown_time", None)
-    context_window_fallback_dict: Final = kwargs.get("context_window_fallback_dict", None)
-    organization: Final = kwargs.get("organization", None)
+    max_retries = kwargs.get("max_retries", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    cooldown_time: Final = kwargs.get("cooldown_time", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    context_window_fallback_dict: Final = kwargs.get("context_window_fallback_dict", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    organization: Final = kwargs.get("organization", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### VERIFY SSL ###
-    ssl_verify: Final = kwargs.get("ssl_verify", None)
+    ssl_verify: Final = kwargs.get("ssl_verify", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### CUSTOM MODEL COST ###
-    input_cost_per_token: Final = kwargs.get("input_cost_per_token", None)
-    output_cost_per_token: Final = kwargs.get("output_cost_per_token", None)
-    input_cost_per_second: Final = kwargs.get("input_cost_per_second", None)
-    output_cost_per_second: Final = kwargs.get("output_cost_per_second", None)
-    cost_per_second: Final = kwargs.get("cost_per_second", None)
+    input_cost_per_token: Final = kwargs.get("input_cost_per_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    output_cost_per_token: Final = kwargs.get("output_cost_per_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    input_cost_per_second: Final = kwargs.get("input_cost_per_second", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    output_cost_per_second: Final = kwargs.get("output_cost_per_second", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    cost_per_second: Final = kwargs.get("cost_per_second", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### CUSTOM PROMPT TEMPLATE ###
-    initial_prompt_value: Final = kwargs.get("initial_prompt_value", None)
-    roles: Final = kwargs.get("roles", None)
-    final_prompt_value: Final = kwargs.get("final_prompt_value", None)
-    bos_token: Final = kwargs.get("bos_token", None)
-    eos_token: Final = kwargs.get("eos_token", None)
-    preset_cache_key: Final = kwargs.get("preset_cache_key", None)
-    hf_model_name: Final = kwargs.get("hf_model_name", None)
-    supports_system_message: Final = kwargs.get("supports_system_message", None)
-    base_model: Final = kwargs.get("base_model", None) or (
+    initial_prompt_value: Final = kwargs.get("initial_prompt_value", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    roles: Final = kwargs.get("roles", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    final_prompt_value: Final = kwargs.get("final_prompt_value", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    bos_token: Final = kwargs.get("bos_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    eos_token: Final = kwargs.get("eos_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    preset_cache_key: Final = kwargs.get("preset_cache_key", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    hf_model_name: Final = kwargs.get("hf_model_name", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    supports_system_message: Final = kwargs.get("supports_system_message", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    base_model: Final = kwargs.get("base_model", None) or (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         model_info.get("base_model") if isinstance(model_info, dict) else None
     )
     ### DISABLE FLAGS ###
-    disable_add_transform_inline_image_block: Final = kwargs.get("disable_add_transform_inline_image_block", None)
+    disable_add_transform_inline_image_block: Final = kwargs.get("disable_add_transform_inline_image_block", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### TEXT COMPLETION CALLS ###
-    text_completion: Final = kwargs.get("text_completion", False)
-    atext_completion: Final = kwargs.get("atext_completion", False)
+    text_completion: Final = kwargs.get("text_completion", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    atext_completion: Final = kwargs.get("atext_completion", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### ASYNC CALLS ###
-    acompletion: Final = kwargs.get("acompletion", False)
-    client: Final = kwargs.get("client", None)
+    acompletion: Final = kwargs.get("acompletion", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    client: Final = kwargs.get("client", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### Admin Controls ###
-    no_log: Final = kwargs.get("no-log", False)
+    no_log: Final = kwargs.get("no-log", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### PROMPT MANAGEMENT ###
-    prompt_id: Final = cast(str | None, kwargs.get("prompt_id", None))
-    prompt_variables: Final = cast(dict | None, kwargs.get("prompt_variables", None))
-    litellm_system_prompt: Final = kwargs.get("litellm_system_prompt", None)
+    prompt_id: Final = cast(str | None, kwargs.get("prompt_id", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    prompt_variables: Final = cast(dict | None, kwargs.get("prompt_variables", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    litellm_system_prompt: Final = kwargs.get("litellm_system_prompt", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### COPY MESSAGES ### - related issue https://github.com/BerriAI/litellm/discussions/4489
-    messages = get_completion_messages(
+    messages = get_completion_messages(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         messages=messages,
         ensure_alternating_roles=ensure_alternating_roles or False,
         user_continue_message=user_continue_message,
         assistant_continue_message=assistant_continue_message,
     )
     ######## end of unpacking kwargs ###########
-    non_default_params: Final = get_non_default_completion_params(kwargs=kwargs)
-    routing_kwargs: Final = cast("Mapping[str, object]", kwargs)  # cast-ok: kwargs is the untyped request dict
-    fallbacks: Final = resolve_fallbacks(routing_kwargs)
+    non_default_params: Final = get_non_default_completion_params(kwargs=kwargs)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    routing_kwargs: Final = cast(  # cast-ok: kwargs is the untyped request dict  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        "Mapping[str, object]", kwargs
+    )
+    fallbacks: Final = resolve_fallbacks(routing_kwargs)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ## PROMPT MANAGEMENT HOOKS ##
 
     from litellm.integrations.anthropic_cache_control_hook import (
-        AnthropicCacheControlHook,
-        routed_model_info,
+        AnthropicCacheControlHook,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+        routed_model_info,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     )
-    from litellm.types.llms.openai import AllMessageValues
+    from litellm.types.llms.openai import (
+        AllMessageValues,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    )
 
     AnthropicCacheControlHook.maybe_seed_default_injection_points(
         non_default_params=non_default_params,
@@ -6000,7 +6255,7 @@ def completion(
         model_info=routed_model_info(cast(object, model_info)),  # cast-ok: untyped kwargs
     )
 
-    prompt_applied_elsewhere: Final = prompt_management_applied(routing_kwargs) or fallbacks is not None
+    prompt_applied_elsewhere: Final = prompt_management_applied(routing_kwargs) or fallbacks is not None  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     if (
         isinstance(litellm_logging_obj, LiteLLMLoggingObj)
         and not prompt_applied_elsewhere
@@ -6009,9 +6264,9 @@ def completion(
         )
     ):
         (
-            model,
-            messages,
-            optional_params,
+            model,  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            messages,  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            optional_params,  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         ) = litellm_logging_obj.get_chat_completion_prompt(
             model=model,
             messages=messages,
@@ -6026,54 +6281,54 @@ def completion(
 
     ### LITELLM SYSTEM PROMPT ###
     if litellm_system_prompt:
-        messages = add_system_prompt_to_messages(
+        messages = add_system_prompt_to_messages(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             messages=messages,
             system_prompt=litellm_system_prompt,
             merge_with_first_system=True,
         )
 
-    reasoning_drop_warnings: Final = DeferredReasoningDropWarnings(logger=verbose_logger)
+    reasoning_drop_warnings: Final = DeferredReasoningDropWarnings(logger=verbose_logger)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     try:
         if base_url is not None:
-            api_base = base_url
-        is_router_call: Final = any("model_group" in (kwargs.get(k) or ()) for k in ("metadata", "litellm_metadata"))
+            api_base = base_url  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        is_router_call: Final = any("model_group" in (kwargs.get(k) or ()) for k in ("metadata", "litellm_metadata"))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if is_router_call:
-            max_retries = 0
+            max_retries = 0  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif num_retries is not None:
-            max_retries = num_retries
-        logging: Final[LiteLLMLoggingObj] = cast(LiteLLMLoggingObj, litellm_logging_obj)
+            max_retries = num_retries  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        logging: Final[LiteLLMLoggingObj] = cast(LiteLLMLoggingObj, litellm_logging_obj)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if fallbacks is not None:
-            fallback_runner: Final = (
+            fallback_runner: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 async_completion_with_fallbacks if acompletion is True else completion_with_fallbacks
             )
             return fallback_runner(  # pyright: ignore[reportReturnType]  # fallback runner is untyped; resolves to ModelResponse|CustomStreamWrapper (or its coroutine) at runtime
                 **{**args, "kwargs": {**kwargs, "fallbacks": fallbacks}}
             )
         if model_list is not None:
-            deployments: Final = [m["litellm_params"] for m in model_list if m["model_name"] == model]
             return litellm.batch_completion_models(  # pyright: ignore[reportReturnType]  # batch path returns a list of responses, outside completion()'s single-response return type
-                deployments=deployments, **args
+                deployments=deployments_for(model_list, model), **args
             )
         if litellm.model_alias_map and model in litellm.model_alias_map:
-            model = litellm.model_alias_map[
+            model = litellm.model_alias_map[  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model
             ]  # update the model to the actual value if an alias has been passed in
-        model_response: Final = ModelResponse()
+        model_response: Final = ModelResponse()  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         setattr(model_response, "usage", litellm.Usage())
         if (
             kwargs.get("azure", False) is True
         ):  # don't remove flag check, to remain backwards compatible for repos like Codium
-            custom_llm_provider = "azure"
+            custom_llm_provider = "azure"  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if deployment_id is not None:  # azure llms
-            model = deployment_id
-            custom_llm_provider = "azure"
-        requested_model: Final = model
-        model, custom_llm_provider, dynamic_api_key, api_base = get_llm_provider(
+            model = deployment_id  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            custom_llm_provider = "azure"  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        requested_model: Final = model  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        model, custom_llm_provider, dynamic_api_key, api_base = get_llm_provider(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             model=model,
             custom_llm_provider=custom_llm_provider,
             api_base=api_base,
             api_key=api_key,
             litellm_params=supplemental_params.params,
+            azure_chat_has_explicit_entra=has_explicit_azure_entra_credentials(supplemental_params.params),
         )
         _record_agentic_loop_params(
             logging_obj=logging,
@@ -6082,25 +6337,45 @@ def completion(
             owns_agentic_loop=not skip_responses_api_bridge,
         )
 
-        deployment_model_info: Final = str_keyed_mapping(
+        deployment_model_info: Final = str_keyed_mapping(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             cast(object, model_info)  # cast-ok: model_info is the untyped dict kwarg
         )
+        deployment_base_model: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            base_model if isinstance(base_model, str) else None
+        )
+        supplied_client_api_base: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            str(client.base_url)
+            if custom_llm_provider == "openai" and isinstance(client, openai.OpenAI | openai.AsyncOpenAI)
+            else None
+        )
+        reached_api_base: Final = supplied_client_api_base or api_base  # pyright: ignore[reportUnusedVariable]  # used
         ## RESPONSES API BRIDGE LOGIC ## - check early and normalize model name
-        responses_api_model_info, model = responses_api_bridge_check(
+        responses_api_model_info, model = responses_api_bridge_check(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             model=model,
             custom_llm_provider=custom_llm_provider,
             web_search_options=web_search_options,
             api_base=api_base,
             deployment_model_info=deployment_model_info,
         )
-        drop_unsupported_reasoning: Final = (
+        drop_unsupported_reasoning: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             litellm.drop_params is True or normalize_drop_params(routing_kwargs.get("drop_params")) is True
         )
-        reasoning_model_group: Final = model_group_from_metadata(
+        reasoning_model_group: Final = model_group_from_metadata(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             routing_kwargs.get("metadata"), routing_kwargs.get("litellm_metadata")
         )
-        requested_output_config: Final = as_str_mapping(non_default_params.get("output_config"))
-        chat_reasoning: Final = resolve_chat_reasoning(
+        chat_params: Final = drop_refused_extra_body_reasoning(  # pyright: ignore[reportUnusedVariable]  # used below
+            non_default_params,
+            model=model,
+            base_model=deployment_base_model,
+            custom_llm_provider=custom_llm_provider,
+            api_base=reached_api_base,
+            deployment_model_info=deployment_model_info,
+            drop_params=drop_unsupported_reasoning,
+        )
+        requested_output_config: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            as_str_mapping(chat_params.get("output_config"))
+        )
+        chat_reasoning: Final = resolve_chat_reasoning(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             reasoning_effort,
             thinking,
             requested_output_config,
@@ -6110,34 +6385,27 @@ def completion(
             model_group=reasoning_model_group,
             drop_params=drop_unsupported_reasoning,
         )
-        resolved_reasoning_effort: Final = chat_reasoning.effort.value
-        resolved_output_config: Final = chat_reasoning.output_config
-        provider_params: Final = (
-            non_default_params
+        resolved_reasoning_effort: Final = chat_reasoning.effort.value  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        resolved_output_config: Final = chat_reasoning.output_config  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        provider_params: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            chat_params
             if resolved_output_config is requested_output_config
             else {
-                **{key: value for key, value in non_default_params.items() if key != "output_config"},
+                **{key: value for key, value in chat_params.items() if key != "output_config"},
                 **({"output_config": resolved_output_config} if resolved_output_config is not None else {}),
             }
         )
 
         if not is_claude_tool_target(custom_llm_provider=custom_llm_provider, model=model):
-            tools = _drop_anthropic_only_tool_keys(tools=tools)
+            tools = _drop_anthropic_only_tool_keys(tools=tools)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-        drops_tool_choice: Final = drops_unsupported_allowed_tools_tool_choice(
+        drops_tool_choice: Final = drops_unsupported_allowed_tools_tool_choice(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             tool_choice=cast(  # cast-ok: widening an untyped dict to object is always sound, the helper validates it with pydantic
                 object, tool_choice
             ),
             custom_llm_provider=custom_llm_provider,
             model=model,
             drop_params=drop_unsupported_reasoning,
-        )
-        raise_if_hosted_tool_choice_unsupported(
-            tool_choice=cast(  # cast-ok: widening an untyped dict to object is always sound, the helper validates it with pydantic
-                object, tool_choice
-            ),
-            custom_llm_provider=custom_llm_provider,
-            model=model,
         )
 
         if provider_specific_header is not None:
@@ -6149,7 +6417,7 @@ def completion(
             )
 
         if model_response is not None and hasattr(model_response, HIDDEN_PARAMS_ATTR):
-            model_response_hidden_params: Final = cast(  # cast-ok: preserve dynamic mapping behavior
+            model_response_hidden_params: Final = cast(  # cast-ok: preserve dynamic mapping behavior  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 dict[str, object], getattr(model_response, HIDDEN_PARAMS_ATTR)
             )
             model_response_hidden_params["custom_llm_provider"] = custom_llm_provider
@@ -6159,9 +6427,9 @@ def completion(
 
         logging.set_per_call_pricing(per_call_model_info(model, custom_llm_provider, kwargs, "chat"))
         ### BUILD CUSTOM PROMPT TEMPLATE -- IF GIVEN ###
-        custom_prompt_dict = {}
+        custom_prompt_dict = {}  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if initial_prompt_value or roles or final_prompt_value or bos_token or eos_token:
-            custom_prompt_dict = {model: {}}
+            custom_prompt_dict = {model: {}}  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             if initial_prompt_value:
                 custom_prompt_dict[model]["initial_prompt_value"] = initial_prompt_value
             if roles:
@@ -6173,7 +6441,7 @@ def completion(
             if eos_token:
                 custom_prompt_dict[model]["eos_token"] = eos_token
 
-        messages = update_messages_with_model_file_ids(
+        messages = update_messages_with_model_file_ids(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             messages=messages,
             model_id=(kwargs.get("model_info") or {}).get("id", None),
             model_file_id_mapping=cast(
@@ -6182,16 +6450,26 @@ def completion(
             ),
         )
 
-        provider_config: BaseConfig | None = None
+        provider_config: BaseConfig | None = None  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if custom_llm_provider is not None and custom_llm_provider in [provider.value for provider in LlmProviders]:
-            provider_config = ProviderConfigManager.get_provider_chat_config(
+            provider_config = ProviderConfigManager.get_provider_chat_config(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model=model,
                 provider=LlmProviders(custom_llm_provider),
                 base_model=base_model,
             )
+        raise_if_a_forced_hosted_tool_stays(
+            cast(  # cast-ok: widening untyped tool kwargs to object is always sound, the helper validates them
+                Mapping[str, object],
+                {"tools": tools, "tool_choice": tool_choice},
+            ),
+            model=model,
+            route=custom_llm_provider,
+            drop_params=drop_unsupported_reasoning,
+            provider_config=provider_config,
+        )
 
         if provider_config is not None:
-            translated_messages: Final = list(
+            translated_messages: Final = list(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 provider_config.translate_developer_role_to_system_role(
                     messages=messages,
                     model=model,
@@ -6200,10 +6478,10 @@ def completion(
                     model_info=deployment_model_info,
                 )
             )
-            history_for_route: Final = _history_without_unanswered_tool_search_calls(
+            history_for_route: Final = _history_without_unanswered_tool_search_calls(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 translated_messages, custom_llm_provider, provider_config
             )
-            messages = (  # rebind-ok: completion() rewrites messages step by step for the provider
+            messages = (  # rebind-ok: completion() rewrites messages step by step for the provider  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 translated_messages if history_for_route is None else list(history_for_route)
             )
 
@@ -6212,15 +6490,18 @@ def completion(
             and isinstance(supports_system_message, bool)
             and supports_system_message is False
         ):
-            messages = map_system_message_pt(messages=messages)
+            messages = map_system_message_pt(messages=messages)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         if dynamic_api_key is not None:
-            api_key = dynamic_api_key
+            api_key = dynamic_api_key  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         # check if user passed in any of the OpenAI optional params
-        bridges_to_responses_api: Final = (
-            responses_api_model_info.get("mode") == "responses" and not skip_responses_api_bridge
+        may_bridge_to_responses_api: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            not skip_responses_api_bridge or serves_only_responses(model, custom_llm_provider)
         )
-        allowed_openai_params: Final[list[str] | None] = (
+        bridges_to_responses_api: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            responses_api_model_info.get("mode") == "responses" and may_bridge_to_responses_api
+        )
+        allowed_openai_params: Final[list[str] | None] = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             [*allowed_openai_param_names(kwargs.get("allowed_openai_params")), "reasoning_effort"]
             if bridges_to_responses_api
             or reasoning_effort_needs_allowing(
@@ -6231,7 +6512,7 @@ def completion(
             )
             else kwargs.get("allowed_openai_params")
         )
-        optional_param_args: Final = {
+        optional_param_args: Final = {  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             "functions": functions,
             "function_call": function_call,
             "temperature": temperature,
@@ -6279,17 +6560,17 @@ def completion(
             "allowed_openai_params": allowed_openai_params,
             "base_model": base_model,
         }
-        provider_reasoning_effort: Final = reasoning_effort_with_summary_alias(
+        provider_reasoning_effort: Final = reasoning_effort_with_summary_alias(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             resolved_reasoning_effort,
             provider_params,
             accepts_summary=provider_config is not None
             and provider_config.accepts_reasoning_summary_in_reasoning_effort,
         )
 
-        mapping_args: Final = MappingProxyType({**optional_param_args, "reasoning_effort": provider_reasoning_effort})
-        mapping_special_params: Final = MappingProxyType(dict(provider_params))
+        mapping_args: Final = MappingProxyType({**optional_param_args, "reasoning_effort": provider_reasoning_effort})  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        mapping_special_params: Final = MappingProxyType(dict(provider_params))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-        def optional_params_for_model_info(
+        def optional_params_for_model_info(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
             deployment_info: Mapping[str, object] | None,
             reasoning_drop_logger: WarningLogger = verbose_logger,
         ) -> dict[str, object]:
@@ -6300,12 +6581,11 @@ def completion(
                 **mapping_special_params,
             )
 
-        validated_model_info: Final = (
+        validated_model_info: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             _MODEL_INFO_ADAPTER.validate_python(model_info) if isinstance(model_info, dict) else None
         )
-        deployment_base_model: Final = base_model if isinstance(base_model, str) else None
-        optional_params = optional_params_for_model_info(validated_model_info, reasoning_drop_warnings)
-        fakes_stream: Final = partial(
+        optional_params = optional_params_for_model_info(validated_model_info, reasoning_drop_warnings)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        fakes_stream: Final = partial(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             _completion_fakes_stream,
             model,
             custom_llm_provider,
@@ -6314,24 +6594,26 @@ def completion(
             base_model=deployment_base_model,
             bridges_to_responses_api=bridges_to_responses_api is True,
         )
-        resolve_timeout: Final = partial(
+        resolve_timeout: Final = partial(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             CompletionTimeout.resolve,
             timeout,
             kwargs,
             custom_llm_provider,
             global_timeout=get_configured_request_timeout(),
-            supports_httpx_timeout=supports_httpx_timeout,
+            supports_httpx_timeout=supports_httpx_timeout
+            if mock_response is not None or mock_tool_calls or mock_timeout
+            else _completion_supports_httpx_timeout,
         )
-        streams: Final = stream is True
+        streams: Final = stream is True  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-        def timeout_for_optional_params(attempt_params: Mapping[str, object]) -> float | httpx.Timeout:
+        def timeout_for_optional_params(attempt_params: Mapping[str, object]) -> float | httpx.Timeout:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
             if not streams:
                 return resolve_timeout(stream_kind=StreamKind.NOT_STREAMED)
             return resolve_timeout(stream_kind=StreamKind.FAKED if fakes_stream(attempt_params) else StreamKind.LIVE)
 
-        timeout = timeout_for_optional_params(optional_params)
+        timeout = timeout_for_optional_params(optional_params)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         logging.record_applied_timeout(timeout)
-        processed_non_default_params: Final = pre_process_non_default_params(
+        processed_non_default_params: Final = pre_process_non_default_params(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             model=model,
             passed_params=optional_param_args,
             special_params=provider_params,
@@ -6345,10 +6627,10 @@ def completion(
         if litellm.add_function_to_prompt and optional_params.get(
             "functions_unsupported_model", None
         ):  # if user opts to add it to prompt, when API doesn't support function calling
-            functions_unsupported_model: Final[list[object]] = TypeAdapter(list[object]).validate_python(
+            functions_unsupported_model: Final[list[object]] = TypeAdapter(list[object]).validate_python(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 optional_params.pop("functions_unsupported_model")
             )
-            messages = function_call_prompt(
+            messages = function_call_prompt(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 messages=messages,
                 functions=functions_unsupported_model,
                 model=model,
@@ -6356,35 +6638,31 @@ def completion(
                 drop_params=drop_unsupported_reasoning,
             )
 
-        readable_messages: Final = _messages_readable_by_model(
+        readable_messages: Final = _messages_readable_by_model(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             messages=cast(list[AllMessageValues], messages),  # cast-ok: completion types messages as a bare List
             model=model,
             custom_llm_provider=custom_llm_provider,
             model_info=validated_model_info,
             base_model=deployment_base_model,
+            api_base=api_base,
             drop_params=drop_unsupported_reasoning,
             ensure_alternating_roles=ensure_alternating_roles,
             user_continue_message=user_continue_message,
             assistant_continue_message=assistant_continue_message,
         )
-        messages = (  # rebind-ok: completion() rewrites messages step by step
+        messages = (  # rebind-ok: completion() rewrites messages step by step  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             messages if readable_messages is None else list(readable_messages)
         )
 
-        supplied_client_api_base: Final = (
-            str(client.base_url)
-            if custom_llm_provider == "openai" and isinstance(client, openai.OpenAI | openai.AsyncOpenAI)
-            else None
-        )
         # For logging - save the values of the litellm-specific params passed in
-        requested_litellm_params: Final = get_litellm_params(
+        requested_litellm_params: Final = get_litellm_params(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             acompletion=acompletion,
             api_key=api_key,
             force_timeout=force_timeout,
             logger_fn=logger_fn,
             verbose=verbose,
             custom_llm_provider=custom_llm_provider,
-            api_base=supplied_client_api_base or api_base,
+            api_base=reached_api_base,
             litellm_call_id=kwargs.get("litellm_call_id", None),
             model_alias_map=litellm.model_alias_map,
             completion_call_id=id,
@@ -6440,8 +6718,10 @@ def completion(
                     *ANTHROPIC_WIF_KWARGS_KEYS,
                     *OPENAI_WIF_KWARGS_KEYS,
                     *OAUTH_TOKEN_EXCHANGE_KWARGS_KEYS,
+                    *litellm.types.utils.provider_oauth_litellm_params,
                     *AGENTIC_LOOP_CONTROL_KWARGS_KEYS,
                     "github_copilot_auth_type",
+                    "litellm_credential_name",
                     "github_copilot_host",
                     "github_copilot_app_id",
                     "github_copilot_app_installation_id",
@@ -6456,7 +6736,7 @@ def completion(
                 if key in kwargs
             },
         )
-        litellm_params: Final = with_control_options(
+        litellm_params: Final = with_control_options(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             {
                 **requested_litellm_params,
                 **(
@@ -6468,17 +6748,17 @@ def completion(
             },
             control_options,
         )
-        affinity_api_base: Final = (
+        affinity_api_base: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             str(client.base_url)
             if isinstance(client, openai.OpenAI | openai.AsyncOpenAI)
             else get_openai_credentials(api_base=api_base).api_base
             if custom_llm_provider == "openai"
             else api_base
         )
-        default_affinity_header: Final = get_provider_affinity_header(affinity_api_base)
+        default_affinity_header: Final = get_provider_affinity_header(affinity_api_base)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if litellm_params.get("provider_affinity_header") is not None or default_affinity_header is not None:
             try:
-                headers = add_provider_affinity_header(
+                headers = add_provider_affinity_header(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                     headers=headers or litellm.headers or MappingProxyType({}),
                     litellm_params=MappingProxyType(
                         {
@@ -6491,7 +6771,7 @@ def completion(
                     ),
                     default_header=default_affinity_header,
                 )
-            except ValueError as affinity_error:
+            except ValueError as affinity_error:  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 raise litellm.BadRequestError(
                     message=str(affinity_error), model=model, llm_provider=custom_llm_provider
                 ) from affinity_error
@@ -6531,46 +6811,67 @@ def completion(
         # reasoningSummary/reasoning_summary without tools (AI SDK) that the first
         # (early) check doesn't cover.
         _reasoning_summary_for_bridge: Final = peek_reasoning_summary_aliases(optional_params)
-        typed_deployment_model_info: Final = str_keyed_mapping(
+        typed_deployment_model_info: Final = str_keyed_mapping(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             cast(object, model_info)  # cast-ok: model_info is the untyped dict kwarg
         )
         if responses_api_model_info.get("mode") != "responses":
-            responses_api_model_info, model = responses_api_bridge_check(
+            responses_api_model_info, model = responses_api_bridge_check(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model=model,
                 custom_llm_provider=custom_llm_provider,
                 web_search_options=web_search_options,
                 tools=tools,
-                reasoning_effort=bridge_reasoning_effort(resolved_reasoning_effort, optional_params.get("extra_body")),
+                reasoning_effort=bridge_reasoning_effort(
+                    resolved_reasoning_effort,
+                    optional_params.get("extra_body"),
+                    custom_llm_provider=custom_llm_provider,
+                    api_base=reached_api_base,
+                ),
                 reasoning_summary=_reasoning_summary_for_bridge,
                 api_base=api_base,
                 deployment_model_info=typed_deployment_model_info,
+                base_model=deployment_base_model,
             )
+            if (
+                responses_api_model_info.get("mode") == "responses"
+                and may_bridge_to_responses_api
+                and custom_llm_provider == LlmProviders.AZURE_AI.value
+            ):
+                litellm.AzureAIStudioConfig.raise_if_base_model_bridge_would_drop_a_param(
+                    optional_params,
+                    model=model,
+                    base_model=deployment_base_model,
+                    drop_params=drop_unsupported_reasoning,
+                )
 
         # Use base_model (the true underlying model) for Azure model-type
         # detection when the deployment name differs from the model name.
         _azure_detection_model: Final = base_model or model
 
-        replay_as_stream: Final = (
+        replay_as_stream: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             partial(_replayed_stream, logging_obj=logging, stream_options=stream_options) if replays_stream else None
         )
-        if responses_api_model_info.get("mode") == "responses" and not skip_responses_api_bridge:
-            from litellm.completion_extras import responses_api_bridge
+        if responses_api_model_info.get("mode") == "responses" and may_bridge_to_responses_api:
+            from litellm.completion_extras import (
+                responses_api_bridge,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+            )
 
-            optional_params, rs_val = strip_reasoning_summary_aliases_from_optional_params(optional_params)
-            bridge_optional_params: Final = _responses_bridge_optional_params(
+            optional_params, rs_val = strip_reasoning_summary_aliases_from_optional_params(optional_params)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            bridge_optional_params: Final = _responses_bridge_optional_params(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 optional_params,
                 rs_val,
                 resolved_reasoning_effort,
+                streams_upstream=dispatch_stream,
+                routing_kwargs=routing_kwargs,
                 custom_llm_provider=custom_llm_provider,
                 model=model,
                 base_model=deployment_base_model,
                 api_base=api_base,
+                reached_api_base=reached_api_base,
                 deployment_model_info=typed_deployment_model_info,
                 drop_params=drop_unsupported_reasoning,
-                additional_drop_params=routing_kwargs.get("additional_drop_params"),
             )
             reasoning_drop_warnings.log_unless_dropped_effort_sent(bridge_optional_params)
-            bridged: Final = responses_api_bridge.completion(
+            bridged: Final = responses_api_bridge.completion(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model=model,
                 messages=messages,
                 headers=headers,
@@ -6593,11 +6894,23 @@ def completion(
             )
 
         reasoning_drop_warnings.log_unless_dropped_effort_sent(optional_params)
-        if (custom_llm_provider == "openai" and OpenAIGPT5Config.is_model_gpt_5_model(model)) or (
+        if (custom_llm_provider == "openai" and OpenAIGPT5Config.is_openai_gpt_5_model(model)) or (
             custom_llm_provider == "azure"
             and litellm.AzureOpenAIGPT5Config.is_model_gpt_5_model(_azure_detection_model)
         ):
-            optional_params, _ = strip_reasoning_summary_aliases_from_optional_params(optional_params)
+            optional_params, _ = strip_reasoning_summary_aliases_from_optional_params(optional_params)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+
+        chat_optional_params: Final = settle_chat_reasoning_effort(  # pyright: ignore[reportUnusedVariable]  # used
+            optional_params,
+            requested=resolved_reasoning_effort,
+            model=model,
+            base_model=deployment_base_model,
+            custom_llm_provider=custom_llm_provider,
+            api_base=reached_api_base,
+            deployment_model_info=typed_deployment_model_info,
+            drop_params=drop_unsupported_reasoning,
+            additional_drop_params=routing_kwargs.get("additional_drop_params"),
+        )
 
         _dispatch_ctx: Final = CompletionDispatchContext(
             _azure_detection_model=_azure_detection_model,
@@ -6621,7 +6934,7 @@ def completion(
             metadata=metadata,
             model=model,
             model_response=model_response,
-            optional_params=optional_params,
+            optional_params=chat_optional_params,
             optional_params_for_model_info=optional_params_for_model_info,
             organization=organization,
             provider_config=provider_config,
@@ -6635,21 +6948,22 @@ def completion(
             timeout=timeout,
             timeout_for_optional_params=timeout_for_optional_params,
             top_p=top_p,
+            unnarrowed_optional_params=chat_optional_params,
         )
         if custom_llm_provider == "azure":
             # azure configs
             ## check dynamic params ##
-            response = _complete_azure(_dispatch_ctx)
+            response = _complete_azure(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "azure_text":
             # azure configs
-            response = _complete_azure_text(_dispatch_ctx)
+            response = _complete_azure_text(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "deepseek":
             ## COMPLETION CALL
 
-            response = _complete_deepseek(_dispatch_ctx)
+            response = _complete_deepseek(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "azure_ai":
-            response = _complete_azure_ai(_dispatch_ctx)
+            response = _complete_azure_ai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif (
             custom_llm_provider == "text-completion-openai"
             or "ft:babbage-002" in model
@@ -6657,54 +6971,60 @@ def completion(
             or custom_llm_provider in litellm.openai_text_completion_compatible_providers
             and kwargs.get("text_completion") is True
         ):
-            response = _complete_text_completion_openai(_dispatch_ctx)
+            response = _complete_text_completion_openai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "fireworks_ai":
             ## COMPLETION CALL
-            response = _complete_fireworks_ai(_dispatch_ctx)
+            response = _complete_fireworks_ai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "together_ai":
-            response = _complete_together_ai(_dispatch_ctx)
+            response = _complete_together_ai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "heroku":
-            response = _complete_heroku(_dispatch_ctx)
+            response = _complete_heroku(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "ragflow":
             ## COMPLETION CALL - RAGFlow uses HTTP handler to support custom URL paths
-            response = _complete_ragflow(_dispatch_ctx)
+            response = _complete_ragflow(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "scaledown":
-            response = _complete_scaledown(_dispatch_ctx)  # rebind-ok: shared provider return
+            response = _complete_scaledown(  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
         elif custom_llm_provider == "xai":
             ## COMPLETION CALL
-            response = _complete_xai(_dispatch_ctx)
+            response = _complete_xai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "groq":
-            response = _complete_groq(_dispatch_ctx)
+            response = _complete_groq(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "opencode_go":
-            response = _complete_opencode_go(  # rebind-ok: common dispatcher finalizes the selected provider result
+            response = _complete_opencode_go(  # rebind-ok: common dispatcher finalizes the selected provider result  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 _dispatch_ctx
             )
         elif custom_llm_provider == "bedrock_mantle":
-            response = _complete_bedrock_mantle(_dispatch_ctx)
+            response = _complete_bedrock_mantle(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "a2a":
             # A2A (Agent-to-Agent) Protocol
             # Resolve agent configuration from registry if model format is "a2a/<agent-name>"
-            response = _complete_a2a(_dispatch_ctx)
+            response = _complete_a2a(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "gigachat":
             # GigaChat - Sber AI's LLM (Russia)
-            response = _complete_gigachat(_dispatch_ctx)
+            response = _complete_gigachat(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "sap":
-            response = _complete_sap(_dispatch_ctx)
+            response = _complete_sap(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "aiohttp_openai":
             # NEW aiohttp provider for 10-100x higher RPS
-            response = _complete_aiohttp_openai(_dispatch_ctx)
+            response = _complete_aiohttp_openai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "cometapi":
-            response = _complete_cometapi(_dispatch_ctx)
+            response = _complete_cometapi(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "minimax":
-            response = _complete_minimax(_dispatch_ctx)
+            response = _complete_minimax(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "hosted_vllm":
-            response = _complete_hosted_vllm(_dispatch_ctx)
+            response = _complete_hosted_vllm(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "edenai":
-            response = _complete_edenai(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch
+            response = _complete_edenai(  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
         elif custom_llm_provider == "fal_ai":
-            response = _complete_fal_ai(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch
+            response = _complete_fal_ai(  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
         elif (
             # A known OpenAI model name only decides the route when nothing else
             # resolved a provider. get_llm_provider() already maps these names to
@@ -6732,135 +7052,141 @@ def completion(
         ):  # allow user to make an openai call with a custom base
             # note: if a user sets a custom base - we should ensure this works
             # allow for the setting of dynamic and stateful api-bases
-            response = _complete_custom_openai(_dispatch_ctx)
+            response = _complete_custom_openai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "mistral":
-            response = _complete_mistral(_dispatch_ctx)
+            response = _complete_mistral(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif "replicate" in model or custom_llm_provider == "replicate" or model in litellm.replicate_models:
             # Setting the relevant API KEY for replicate, replicate defaults to using os.environ.get("REPLICATE_API_TOKEN")
-            response = _complete_replicate(_dispatch_ctx)
+            response = _complete_replicate(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif "clarifai" in model or custom_llm_provider == "clarifai" or model in litellm.clarifai_models:
             pass  # Deprecated - handled in the openai compatible provider section above
         elif custom_llm_provider == "anthropic_text":
-            response = _complete_anthropic_text(_dispatch_ctx)
+            response = _complete_anthropic_text(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "anthropic":
-            response = _complete_anthropic(_dispatch_ctx)
+            response = _complete_anthropic(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "nlp_cloud":
-            response = _complete_nlp_cloud(_dispatch_ctx)
+            response = _complete_nlp_cloud(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "aleph_alpha":
-            response = _complete_aleph_alpha(_dispatch_ctx)
+            response = _complete_aleph_alpha(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "cohere_chat" or custom_llm_provider == "cohere":
-            response = _complete_cohere_chat(_dispatch_ctx)
+            response = _complete_cohere_chat(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "maritalk":
-            response = _complete_maritalk(_dispatch_ctx)
+            response = _complete_maritalk(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "amazon_nova":
-            response = _complete_amazon_nova(_dispatch_ctx)
+            response = _complete_amazon_nova(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "huggingface":
-            response = _complete_huggingface(_dispatch_ctx)
+            response = _complete_huggingface(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "oci":
-            response = _complete_oci(_dispatch_ctx)
+            response = _complete_oci(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "compactifai":
-            response = _complete_compactifai(_dispatch_ctx)
+            response = _complete_compactifai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "oobabooga":
-            response = _complete_oobabooga(_dispatch_ctx)
+            response = _complete_oobabooga(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "databricks":
-            response = _complete_databricks(_dispatch_ctx)
+            response = _complete_databricks(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "datarobot":
-            response = _complete_datarobot(_dispatch_ctx)
+            response = _complete_datarobot(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "openrouter":
-            response = _complete_openrouter(_dispatch_ctx)
+            response = _complete_openrouter(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "nadir":
-            response = _complete_nadir(_dispatch_ctx)  # rebind-ok: mirrors sibling provider branches
+            response = _complete_nadir(  # rebind-ok: mirrors sibling provider branches  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
         elif custom_llm_provider == "vercel_ai_gateway":
-            response = _complete_vercel_ai_gateway(_dispatch_ctx)
+            response = _complete_vercel_ai_gateway(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "palm":
             raise ValueError(
                 "Palm was decommissioned on October 2024. Please use the `gemini/` route for Gemini Google AI Studio Models. Announcement: https://ai.google.dev/palm_docs/palm?hl=en"
             )
         elif custom_llm_provider == "vertex_ai_beta" or custom_llm_provider == "gemini":
-            response = _complete_vertex_ai_beta(_dispatch_ctx)
+            response = _complete_vertex_ai_beta(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "vertex_ai":
-            response = _complete_vertex_ai(_dispatch_ctx)
+            response = _complete_vertex_ai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "predibase":
-            response = _complete_predibase(_dispatch_ctx)
+            response = _complete_predibase(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "text-completion-codestral":
-            response = _complete_text_completion_codestral(_dispatch_ctx)
+            response = _complete_text_completion_codestral(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "text-completion-inception":
-            response = _complete_text_completion_inception(_dispatch_ctx)
+            response = _complete_text_completion_inception(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider in ("sagemaker_chat", "sagemaker_nova"):
             # boto3 reads keys from .env
             # sagemaker_chat: HF Messages API endpoints
             # sagemaker_nova: Nova models on SageMaker (OpenAI-compatible)
-            response = _complete_sagemaker_chat(_dispatch_ctx)
+            response = _complete_sagemaker_chat(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "sagemaker":
             # boto3 reads keys from .env
-            response = _complete_sagemaker(_dispatch_ctx)
+            response = _complete_sagemaker(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "bedrock":
             # boto3 reads keys from .env
-            response = _complete_bedrock(_dispatch_ctx)
+            response = _complete_bedrock(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "watsonx":
-            response = _complete_watsonx(_dispatch_ctx)
+            response = _complete_watsonx(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "watsonx_text":
-            response = _complete_watsonx_text(_dispatch_ctx)
+            response = _complete_watsonx_text(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "vllm":
-            response = _complete_vllm(_dispatch_ctx)
+            response = _complete_vllm(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "ollama":
-            response = _complete_ollama(_dispatch_ctx)
+            response = _complete_ollama(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "ollama_chat":
-            response = _complete_ollama_chat(_dispatch_ctx)
+            response = _complete_ollama_chat(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "triton":
-            response = _complete_triton(_dispatch_ctx)
+            response = _complete_triton(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "cloudflare":
-            response = _complete_cloudflare(_dispatch_ctx)
+            response = _complete_cloudflare(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "petals" or model in litellm.petals_models:
-            response = _complete_petals(_dispatch_ctx)
+            response = _complete_petals(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "snowflake" or model in litellm.snowflake_models:
-            response = _complete_snowflake(_dispatch_ctx)
+            response = _complete_snowflake(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "gradient_ai":
-            response = _complete_gradient_ai(_dispatch_ctx)
+            response = _complete_gradient_ai(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "gdc":
-            response = _complete_gdc(_dispatch_ctx)
+            response = _complete_gdc(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "bytez":
-            response = _complete_bytez(_dispatch_ctx)
+            response = _complete_bytez(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "lemonade":
-            response = _complete_lemonade(_dispatch_ctx)
+            response = _complete_lemonade(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "ovhcloud" or model in litellm.ovhcloud_models:
-            response = _complete_ovhcloud(_dispatch_ctx)
+            response = _complete_ovhcloud(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "custom":
-            response = _complete_custom(_dispatch_ctx)
+            response = _complete_custom(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider in litellm._custom_providers:  # Assume custom LLM provider
             # Get the Custom Handler
-            response = _complete_custom_providers(_dispatch_ctx)
+            response = _complete_custom_providers(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "langgraph":
             # LangGraph - Agent Runtime Provider
-            response = _complete_langgraph(_dispatch_ctx)
+            response = _complete_langgraph(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "microsoft_365_copilot":
-            response = _complete_microsoft_365_copilot(_dispatch_ctx)  # rebind-ok: shared provider return
+            response = _complete_microsoft_365_copilot(  # rebind-ok: shared provider return  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
 
         elif custom_llm_provider == "langflow":
             # LangFlow - Visual AI Agent Platform
-            response = _complete_langflow(_dispatch_ctx)
+            response = _complete_langflow(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
         elif custom_llm_provider == "databricks_agent":
-            response = _complete_databricks_agent(_dispatch_ctx)  # rebind-ok: dispatch chain binds response per branch
+            response = _complete_databricks_agent(  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+                _dispatch_ctx
+            )
 
         else:
             raise LiteLLMUnknownProvider(model=model, custom_llm_provider=custom_llm_provider)
         return _replayed_as_stream(  # pyright: ignore[reportReturnType]  # a dispatch returns a coroutine on the acompletion path; awaited by the async caller
             response, replay_as_stream
         )
-    except Exception as e:
+    except Exception as e:  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         reasoning_drop_warnings.log_unless_dropped_effort_sent(MappingProxyType({}))
         ## Map to OpenAI Exception
         raise exception_type(
@@ -6870,6 +7196,9 @@ def completion(
             completion_kwargs=args,
             extra_kwargs=kwargs,
         )
+
+
+_COMPLETION_PARAMETERS: Final = frozenset(inspect.signature(completion).parameters)
 
 
 def _is_not_resent_failure(error: BaseException) -> bool:
@@ -6886,7 +7215,7 @@ def _carry_failed_attempt(retry_state: _RetryCallState) -> None:
         logging_obj.carry_failed_attempt_usage()
 
 
-def completion_with_retries(*args, **kwargs):
+def completion_with_retries(*args: object, **kwargs):
     """
     Executes a litellm.completion() with 3 retries
     """
@@ -6919,7 +7248,7 @@ def completion_with_retries(*args, **kwargs):
     return retryer(original_function, *args, **kwargs)
 
 
-async def acompletion_with_retries(*args, **kwargs):
+async def acompletion_with_retries(*args: object, **kwargs):
     """
     [DEPRECATED]. Use 'acompletion' or router.acompletion instead!
     Executes a litellm.completion() with 3 retries
@@ -6952,7 +7281,7 @@ async def acompletion_with_retries(*args, **kwargs):
     return await retryer(original_function, *args, **kwargs)
 
 
-def responses_with_retries(*args, **kwargs):
+def responses_with_retries(*args: object, **kwargs):
     """
     Executes a litellm.responses() with retries
     """
@@ -6987,7 +7316,7 @@ def responses_with_retries(*args, **kwargs):
     return retryer(original_function, *args, **kwargs)
 
 
-async def aresponses_with_retries(*args, **kwargs):
+async def aresponses_with_retries(*args: object, **kwargs):
     """
     Executes a litellm.aresponses() with retries
     """
@@ -7059,7 +7388,9 @@ async def aembedding(*args, **kwargs) -> EmbeddingResponse:
 
         response: EmbeddingResponse | None = None
         if isinstance(init_response, dict):
-            response = EmbeddingResponse(**init_response)
+            response = EmbeddingResponse(
+                **_EmbeddingResponseFields(**_REQUEST_KWARGS_ADAPTER.validate_python(init_response))
+            )
         elif isinstance(init_response, EmbeddingResponse):  ## CACHING SCENARIO
             response = init_response
         elif asyncio.iscoroutine(init_response):
@@ -7105,8 +7436,8 @@ def _embedding_headers(param: str, configured: object, model: str, drop_params: 
 # Overload for when aembedding=True (returns coroutine)
 @overload
 def embedding(
-    model,
-    input=[],
+    model: str,
+    input: object = [],
     # Optional params
     dimensions: int | None = None,
     encoding_format: str | None = None,
@@ -7118,12 +7449,12 @@ def embedding(
     api_type: str | None = None,
     caching: bool = False,
     user: str | None = None,
-    custom_llm_provider=None,
-    litellm_call_id=None,
-    logger_fn=None,
+    custom_llm_provider: str | None = None,
+    litellm_call_id: object = None,
+    logger_fn: object = None,
     *,
     aembedding: Literal[True],
-    **kwargs,
+    **kwargs: object,
 ) -> Coroutine[object, object, EmbeddingResponse]: 
     ...
 
@@ -7131,8 +7462,8 @@ def embedding(
 # Overload for when aembedding=False or not specified (returns EmbeddingResponse)
 @overload
 def embedding(
-    model,
-    input=[],
+    model: str,
+    input: object = [],
     # Optional params
     dimensions: int | None = None,
     encoding_format: str | None = None,
@@ -7144,12 +7475,12 @@ def embedding(
     api_type: str | None = None,
     caching: bool = False,
     user: str | None = None,
-    custom_llm_provider=None,
-    litellm_call_id=None,
-    logger_fn=None,
+    custom_llm_provider: str | None = None,
+    litellm_call_id: object = None,
+    logger_fn: object = None,
     *,
     aembedding: Literal[False] = False,
-    **kwargs,
+    **kwargs: object,
 ) -> EmbeddingResponse: 
     ...
 
@@ -7158,7 +7489,7 @@ def embedding(
 
 @client
 def embedding(
-    model,
+    model: str,
     input=[],
     # Optional params
     dimensions: int | None = None,
@@ -7171,9 +7502,9 @@ def embedding(
     api_type: str | None = None,
     caching: bool = False,
     user: str | None = None,
-    custom_llm_provider=None,
-    litellm_call_id=None,
-    logger_fn=None,
+    custom_llm_provider: str | None = None,
+    litellm_call_id: object = None,
+    logger_fn: object = None,
     **kwargs,
 ) -> EmbeddingResponse | Coroutine[object, object, EmbeddingResponse]:
     """
@@ -7241,18 +7572,19 @@ def embedding(
         "encoding_format",
     ]
     default_params: Final = [*openai_params, "aembedding", "extra_headers"]
+    request_kwargs: Final = _REQUEST_KWARGS_ADAPTER.validate_python(kwargs)
     non_default_params: Final = filter_out_litellm_params(
-        kwargs, excluding=(*default_params, *DynamicPromptManagementParamLiteral.list_all_params())
+        request_kwargs, excluding=(*default_params, *DynamicPromptManagementParamLiteral.list_all_params())
     )
 
-    litellm_params_dict: Final = get_litellm_params(**kwargs)
+    litellm_params_dict: Final[dict[str, object]] = get_litellm_params(**request_kwargs)
 
     model, custom_llm_provider, dynamic_api_key, api_base = get_llm_provider(
         model=model,
         custom_llm_provider=custom_llm_provider,
         api_base=api_base,
         api_key=api_key,
-        litellm_params=GenericLiteLLMParams(**kwargs),
+        litellm_params=GenericLiteLLMParams(**request_kwargs),
     )
 
     if dynamic_api_key is not None:
@@ -7274,7 +7606,7 @@ def embedding(
     )
 
     logging: Final[LiteLLMLoggingObj] = litellm_logging_obj
-    logging.set_per_call_pricing(per_call_model_info(model, custom_llm_provider, kwargs, "embedding"))
+    logging.set_per_call_pricing(per_call_model_info(model, custom_llm_provider, request_kwargs, "embedding"))
     logging.update_environment_variables(
         model=model,
         user=user,
@@ -7792,6 +8124,7 @@ def embedding(
                     model=model,
                     llm_provider="ollama",
                 )
+            logging.record_call_target(api_base, api_key, headers)
             ollama_embeddings_fn: Final = ollama.ollama_aembeddings if aembedding is True else ollama.ollama_embeddings
             response = ollama_embeddings_fn(
                 api_base=api_base,
@@ -8232,7 +8565,7 @@ async def _resolve_pending_chat_response(pending: Coroutine[object, object, Mode
 
 
 @client
-async def atext_completion(*args, **kwargs) -> TextCompletionResponse | TextCompletionStreamWrapper:
+async def atext_completion(*args: object, **kwargs) -> TextCompletionResponse | TextCompletionStreamWrapper:
     """
     Implemented to handle async streaming for the text completion endpoint
     """
@@ -8318,7 +8651,7 @@ def text_completion(
     | None = None,  # Optional: Penalize new tokens based on whether they appear in the text so far.
     stop: str | list[str] | None = None,  # Optional: Sequences where the API will stop generating further tokens.
     stream: bool | None = None,  # Optional: Whether to stream back partial progress.
-    stream_options: dict | None = None,
+    stream_options: Mapping[str, object] | None = None,
     suffix: str | None = None,  # Optional: The suffix that comes after a completion of inserted text.
     temperature: float | None = None,  # Optional: Sampling temperature to use.
     top_p: float | None = None,  # Optional: Nucleus sampling parameter.
@@ -8327,13 +8660,13 @@ def text_completion(
     api_base: str | None = None,
     api_version: str | None = None,
     api_key: str | None = None,
-    model_list: list | None = None,  # pass in a list of api_base,keys, etc.
+    model_list: Sequence[object] | None = None,  # pass in a list of api_base,keys, etc.
     # Optional liteLLM function params
     custom_llm_provider: str | None = None,
-    *args,
-    **kwargs,
+    *args: object,
+    **kwargs: object,
 ):
-    import copy
+    import copy  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 
     """
     Generate text completions using the OpenAI API.
@@ -8412,7 +8745,7 @@ def text_completion(
         optional_params["custom_llm_provider"] = custom_llm_provider
 
     # get custom_llm_provider
-    _model, custom_llm_provider, dynamic_api_key, api_base = get_llm_provider(
+    _model, custom_llm_provider, _, api_base = get_llm_provider(
         model=model,
         custom_llm_provider=custom_llm_provider,
         api_base=api_base,
@@ -8435,7 +8768,7 @@ def text_completion(
             ## if it's a 2d list - each element in the list is a text_completion() request
             if len(prompt) > 0 and isinstance(prompt[0], list):
 
-                def process_prompt(i, individual_prompt):
+                def process_prompt(i: int, individual_prompt):
                     decoded_prompt: Final = tokenizer.decode(individual_prompt)
                     all_params: Final = _ForwardedCompletionParams(**{**kwargs, **optional_params})
                     response: Final[TextCompletionResponse] = text_completion(
@@ -8490,8 +8823,14 @@ def text_completion(
         # Support for token IDs as prompt (list of integers or list of lists of integers)
         messages = [{"role": "user", "content": prompt}]
     else:
-        raise Exception(
-            f"Unmapped prompt format. Your prompt is neither a list of strings nor a string. prompt={prompt}. File an issue - https://github.com/BerriAI/litellm/issues"
+        raise litellm.MalformedRequestFieldError(
+            message=(
+                "Invalid value at 'prompt'. Unmapped prompt format. Your prompt is neither a list of strings nor a "
+                f"string. prompt={prompt}. File an issue - https://github.com/BerriAI/litellm/issues"
+            ),
+            model=model,
+            llm_provider=custom_llm_provider,
+            body={"type": "invalid_request_error", "param": "prompt"},
         )
 
     kwargs.pop("prompt", None)
@@ -8506,11 +8845,14 @@ def text_completion(
     if model is None:
         raise ValueError("model is not set. Set either via 'model' or 'engine' param.")
     kwargs["text_completion"] = True
+    completion_kwargs: Final = bridged_audio_output_request(kwargs, _model, custom_llm_provider)
+    if isinstance(completion_kwargs, AudioOnlyModel | AudioRequested):
+        raise_audio_output_refusal(completion_kwargs, "/v1/completions")
     response = completion(
         model=model,
         messages=messages,
         *args,
-        **kwargs,
+        **completion_kwargs,
         **_ForwardedCompletionParams(**optional_params),
     )
     if kwargs.get("acompletion", False) is True:
@@ -8541,7 +8883,9 @@ def text_completion(
 ###### Adapter Completion ################
 
 
-async def aadapter_completion(*, adapter_id: str, **kwargs) -> BaseModel | AdapterCompletionStreamWrapper | None:
+async def aadapter_completion(
+    *, adapter_id: str, **kwargs: object
+) -> BaseModel | AdapterCompletionStreamWrapper | None:
     """
     Implemented to handle async calls for adapter_completion()
     """
@@ -8584,7 +8928,7 @@ async def aadapter_generate_content(
     return await coro
 
 
-def adapter_completion(*, adapter_id: str, **kwargs) -> BaseModel | AdapterCompletionStreamWrapper | None:
+def adapter_completion(*, adapter_id: str, **kwargs: object) -> BaseModel | AdapterCompletionStreamWrapper | None:
     translation_obj: CustomLogger | None = None
     for item in litellm.adapters:
         if item["id"] == adapter_id:
@@ -8631,6 +8975,20 @@ def moderation(input: str, model: str | None = None, api_key: str | None = None,
     )
 
 
+def _moderation_provider_route(
+    model: str | None, custom_llm_provider: str | None, optional_params: GenericLiteLLMParams
+) -> tuple[str | None, str | None, str | None, str | None]:
+    try:
+        return litellm.get_llm_provider(
+            model=model or "",
+            custom_llm_provider=custom_llm_provider,
+            api_base=optional_params.api_base,
+            api_key=optional_params.api_key,
+        )
+    except litellm.BadRequestError:
+        return model, custom_llm_provider, None, None
+
+
 @client
 async def amoderation(
     input: str,
@@ -8641,27 +8999,22 @@ async def amoderation(
 ) -> OpenAIModerationResponse:
     from openai import AsyncOpenAI
 
-    static_api_key: Final = api_key or litellm.api_key or litellm.openai_key or get_secret_str("OPENAI_API_KEY")
     optional_params: Final = GenericLiteLLMParams.model_validate(kwargs)
     litellm_logging_obj: Final[LiteLLMLoggingObj | None] = kwargs.get("litellm_logging_obj", None)
-    _dynamic_api_base = None
-    try:
-        (
-            model,
-            custom_llm_provider,
-            _dynamic_api_key,
-            _dynamic_api_base,
-        ) = litellm.get_llm_provider(
-            model=model or "",
-            custom_llm_provider=custom_llm_provider,
-            api_base=optional_params.api_base,
-            api_key=optional_params.api_key,
-        )
-    except litellm.BadRequestError:
-        # `model` is optional field for moderation - get_llm_provider will throw BadRequestError if model is not set / not recognized
-        pass
-
+    (model, custom_llm_provider, _dynamic_api_key, _dynamic_api_base) = _moderation_provider_route(
+        model, custom_llm_provider, optional_params
+    )
     openai_client: Final = kwargs.get("client", None)
+    provider_api_key: Final = (
+        (api_key or _dynamic_api_key) if JSONProviderRegistry.exists(custom_llm_provider or "") else api_key
+    )
+    if missing_key_error := missing_json_provider_key_error(
+        custom_llm_provider, model or "", provider_api_key, isinstance(openai_client, AsyncOpenAI)
+    ):
+        raise missing_key_error
+    static_api_key: Final = (
+        provider_api_key or litellm.api_key or litellm.openai_key or get_secret_str("OPENAI_API_KEY")
+    )
     if openai_client is None or not isinstance(openai_client, AsyncOpenAI):
         # call helper to get OpenAI client
         # _get_openai_client maintains in-memory caching logic for OpenAI clients
@@ -8775,11 +9128,14 @@ async def atranscription(
         # tricks the OpenAI SDK's "best match deserialization" into thinking
         # a plain Transcription is a TranscriptionVerbose/Diarized type.
         if response is not None and not isinstance(response, Coroutine) and file is not None:
-            existing_duration: Final = getattr(response, "duration", None)
+            existing_duration: Final[object] = getattr(response, "duration", None)
             if existing_duration is None:
                 sync_calculated_duration: Final = calculate_request_duration(file)
                 if sync_calculated_duration is not None:
                     response.set_audio_transcription_duration(sync_calculated_duration)
+                    response.report_duration_usage_when_provider_sent_none(sync_calculated_duration)
+            else:
+                response.report_duration_usage_when_provider_sent_none(existing_duration)
 
         return response
     except Exception as e:
@@ -8846,7 +9202,7 @@ def transcription(
     api_base: str | None = None,
     api_version: str | None = None,
     max_retries: int | None = None,
-    custom_llm_provider=None,
+    custom_llm_provider: str | None = None,
     base_url: str | None = None,
     languages: Sequence[str] | None = None,
     keywords: Sequence[str] | None = None,
@@ -8880,8 +9236,7 @@ def transcription(
     if litellm_logging_obj:
         litellm_logging_obj.model_call_details["client"] = str(client)
 
-    if max_retries is None:
-        max_retries = openai.DEFAULT_MAX_RETRIES
+    resolved_max_retries: Final = openai.DEFAULT_MAX_RETRIES if max_retries is None else max_retries
 
     model_response: Final = litellm.utils.TranscriptionResponse()
 
@@ -8894,7 +9249,7 @@ def transcription(
 
     api_key = dynamic_api_key if dynamic_api_key is not None else api_key
 
-    litellm_params_dict: Final = get_litellm_params(**kwargs)
+    litellm_params_dict: Final = get_litellm_params(**_REQUEST_KWARGS_ADAPTER.validate_python(kwargs))
     configured_base_model: Final = litellm_params_dict.get("base_model")
     pricing_model: Final = (
         configured_base_model.removeprefix(f"{custom_llm_provider}/")
@@ -8982,11 +9337,17 @@ def transcription(
             api_key=api_key,
             api_version=azure_api_version,
             azure_ad_token=azure_ad_token,
-            max_retries=max_retries,
+            max_retries=resolved_max_retries,
             litellm_params=litellm_params_dict,
             custom_llm_provider=custom_llm_provider,
         )
     elif uses_openai_transport:
+        if (
+            missing_key_error := missing_json_provider_key_error(
+                custom_llm_provider, model, api_key, isinstance(client, openai.OpenAI | openai.AsyncOpenAI)
+            )
+        ) is not None:
+            raise missing_key_error
         api_base = (
             api_base
             or litellm.api_base
@@ -9009,12 +9370,13 @@ def transcription(
             client=client,
             timeout=timeout,
             logging_obj=litellm_logging_obj,
-            max_retries=max_retries,
+            max_retries=resolved_max_retries,
             api_base=api_base,
             api_key=static_api_key,
             provider_config=provider_config,
             litellm_params=litellm_params_dict,
             shared_session=shared_session,
+            custom_llm_provider=custom_llm_provider,
         )
     elif custom_llm_provider == "nvidia_riva":
         # NVIDIA Riva is gRPC-based, not HTTP. It has its own dedicated handler
@@ -9052,7 +9414,7 @@ def transcription(
                 else None
             ),
             timeout=timeout,
-            max_retries=max_retries,
+            max_retries=resolved_max_retries,
             logging_obj=litellm_logging_obj,
             api_base=api_base,
             api_key=api_key,
@@ -9086,28 +9448,33 @@ def transcription(
                 timeout=timeout,
             )
     elif provider_config is not None:
-        response = base_llm_http_handler.audio_transcriptions(
-            model=model,
-            audio_file=file,
-            optional_params=optional_params,
-            litellm_params=litellm_params_dict,
-            model_response=model_response,
-            atranscription=atranscription,
-            client=(
-                client
-                if client is not None and (isinstance(client, HTTPHandler) or isinstance(client, AsyncHTTPHandler))
-                else None
-            ),
-            timeout=timeout,
-            max_retries=max_retries,
-            logging_obj=litellm_logging_obj,
-            api_base=api_base,
-            api_key=api_key,
-            custom_llm_provider=custom_llm_provider,
-            headers={},
-            provider_config=provider_config,
-            shared_session=shared_session,
-        )
+        try:
+            response = base_llm_http_handler.audio_transcriptions(
+                model=model,
+                audio_file=file,
+                optional_params=optional_params,
+                litellm_params=litellm_params_dict,
+                model_response=model_response,
+                atranscription=atranscription,
+                client=(
+                    client
+                    if client is not None and (isinstance(client, HTTPHandler) or isinstance(client, AsyncHTTPHandler))
+                    else None
+                ),
+                timeout=timeout,
+                max_retries=resolved_max_retries,
+                logging_obj=litellm_logging_obj,
+                api_base=api_base,
+                api_key=api_key,
+                custom_llm_provider=custom_llm_provider,
+                headers={},
+                provider_config=provider_config,
+                shared_session=shared_session,
+            )
+        except BaseLLMException as exc:
+            if custom_llm_provider != "gnani":
+                raise
+            raise exception_type(model=model, custom_llm_provider=custom_llm_provider, original_exception=exc)
     else:
         raise litellm.UnsupportedEndpointError(
             message=f"{custom_llm_provider}/{model} does not support audio transcription.",
@@ -9128,6 +9495,9 @@ def transcription(
                 )
         elif calculated_duration is not None:
             response.set_audio_transcription_duration(calculated_duration)
+            response.report_duration_usage_when_provider_sent_none(calculated_duration)
+    elif isinstance(response, TranscriptionResponse):
+        response.report_duration_usage_when_provider_sent_none(getattr(response, "duration", None))
 
     return response
 
@@ -9187,13 +9557,13 @@ def speech(
     organization: str | None = None,
     project: str | None = None,
     max_retries: int | None = None,
-    metadata: dict | None = None,
+    metadata: dict[str, object] | None = None,
     timeout: float | httpx.Timeout | openai.Timeout | None = None,
     response_format: str | None = None,
     speed: int | None = None,
     instructions: str | None = None,
     client=None,
-    headers: dict | None = None,
+    headers: dict[str, object] | None = None,
     custom_llm_provider: str | None = None,
     aspeech: bool | None = None,
     base_url: str | None = None,
@@ -9211,6 +9581,7 @@ def speech(
     model, custom_llm_provider, dynamic_api_key, api_base = get_llm_provider(
         model=model, custom_llm_provider=custom_llm_provider, api_base=caller_api_base
     )
+    provider_api_key: Final = None if dynamic_api_key in PLACEHOLDER_API_KEYS else dynamic_api_key
     kwargs.pop("tags", [])
     stream_audio: Final = stream is True
 
@@ -9230,7 +9601,11 @@ def speech(
     )
     if max_retries is None:
         max_retries = litellm.num_retries or openai.DEFAULT_MAX_RETRIES
-    litellm_params_dict: Final = get_litellm_params(metadata=metadata, api_key=api_key or dynamic_api_key, **kwargs)
+    litellm_params_dict: Final = get_litellm_params(
+        metadata=metadata,
+        api_key=api_key or dynamic_api_key,
+        **_REQUEST_KWARGS_ADAPTER.validate_python(kwargs),
+    )
 
     # Get provider-specific text-to-speech config and map parameters
     text_to_speech_provider_config = ProviderConfigManager.get_provider_text_to_speech_config(
@@ -9298,12 +9673,25 @@ def speech(
             or get_secret("OPENAI_API_BASE")
             or "https://api.openai.com/v1"
         )
+        caller_or_provider_api_key: Final = api_key or (
+            dynamic_api_key if JSONProviderRegistry.exists(custom_llm_provider) else provider_api_key
+        )
+        if (
+            missing_key_error := missing_json_provider_key_error(
+                custom_llm_provider,
+                model,
+                caller_or_provider_api_key,
+                isinstance(client, openai.OpenAI | openai.AsyncOpenAI),
+            )
+        ) is not None:
+            raise missing_key_error
         # set API KEY
         api_key = (
-            api_key
-            or litellm.api_key  # for deepinfra/perplexity/anyscale we check in get_llm_provider and pass in the api key from there
+            caller_or_provider_api_key
+            or litellm.api_key
             or litellm.openai_key
             or get_secret("OPENAI_API_KEY")
+            or dynamic_api_key
         )
 
         organization = (
@@ -9386,18 +9774,24 @@ def speech(
 
             api_version = api_version or litellm.api_version or get_secret("AZURE_API_VERSION")
 
+            request_azure_ad_token: Final = OPTIONAL_STR.validate_python(
+                optional_params.get("extra_body", {}).pop("azure_ad_token", None)
+            )
+            request_kwargs: Final = _REQUEST_KWARGS_ADAPTER.validate_python(kwargs)
+            uses_entra_id: Final = request_azure_ad_token is not None or uses_azure_entra_id_auth(
+                request_kwargs, os.environ, litellm.enable_azure_ad_token_refresh is True
+            )
+
             api_key = (
                 api_key
+                or (None if uses_entra_id else provider_api_key)
                 or litellm.api_key
                 or litellm.azure_key
                 or get_secret("AZURE_OPENAI_API_KEY")
                 or get_secret("AZURE_API_KEY")
             )
 
-            azure_ad_token: Final[str | None] = optional_params.get("extra_body", {}).pop(
-                "azure_ad_token", None
-            ) or get_secret("AZURE_AD_TOKEN")
-            azure_ad_token_provider: Final = kwargs.get("azure_ad_token_provider", None)
+            azure_ad_token: Final[str | None] = request_azure_ad_token or get_secret("AZURE_AD_TOKEN")
 
             if extra_headers:
                 optional_params["extra_headers"] = extra_headers
@@ -9411,7 +9805,7 @@ def speech(
                 api_base=api_base,
                 api_version=api_version,
                 azure_ad_token=azure_ad_token,
-                azure_ad_token_provider=azure_ad_token_provider,
+                azure_ad_token_provider=kwargs.get("azure_ad_token_provider", None),
                 organization=organization,
                 max_retries=max_retries,
                 timeout=http_timeout,
@@ -9468,6 +9862,32 @@ def speech(
             _is_async=aspeech or False,
             stream=stream_audio,
         )
+    elif custom_llm_provider in ("gnani", "gradium") and text_to_speech_provider_config is not None:
+        if api_base is not None:
+            litellm_params_dict["api_base"] = api_base
+        if api_key is not None:
+            litellm_params_dict["api_key"] = api_key
+
+        try:
+            response = base_llm_http_handler.text_to_speech_handler(  # rebind-ok: set per provider branch  # pyright: ignore[reportUnknownMemberType]  # untyped shared TTS handler, as for every provider branch
+                model=model,
+                input=input,
+                voice=voice if isinstance(voice, str) else None,
+                text_to_speech_provider_config=text_to_speech_provider_config,
+                text_to_speech_optional_params=optional_params,
+                custom_llm_provider=custom_llm_provider,
+                litellm_params=litellm_params_dict,
+                logging_obj=logging_obj,
+                timeout=http_timeout,
+                extra_headers=extra_headers,  # pyright: ignore[reportUnknownArgumentType]  # speech() takes these untyped
+                client=client,  # pyright: ignore[reportUnknownArgumentType]  # speech() takes these untyped
+                _is_async=aspeech or False,
+                stream=stream_audio,
+            )
+        except BaseLLMException as exc:
+            if custom_llm_provider != "gnani":
+                raise
+            raise exception_type(model=model, custom_llm_provider=custom_llm_provider, original_exception=exc)
     elif custom_llm_provider == "vertex_ai" or custom_llm_provider == "vertex_ai_beta":
         from litellm.llms.vertex_ai.text_to_speech.transformation import (
             VertexAILyriaTextToSpeechConfig,
@@ -9686,7 +10106,7 @@ async def ahealth_check(
     model_params: dict,
     mode: str | None = None,
     prompt: str | None = None,
-    input: list | None = None,
+    input: Sequence[object] | None = None,
 ):
     """
     Support health checks for different providers. Return remaining rate limit, etc.
@@ -9700,7 +10120,6 @@ async def ahealth_check(
     """
     from litellm.litellm_core_utils.cached_imports import get_litellm_logging_class
     from litellm.litellm_core_utils.health_check_helpers import HealthCheckHelpers, default_health_check_mode
-    from litellm.litellm_core_utils.health_check_utils import OPTIONAL_STR
     from litellm.types.utils import LIST_BATCHES_SUPPORTED_PROVIDERS
 
     # Use cached import helper to lazy-load Logging class (only loads when function is called)
@@ -9824,7 +10243,11 @@ def config_completion(**kwargs):
     if litellm.config_path is not None:
         config_args: Final = read_config_args(litellm.config_path)
         # overwrite any args passed in with config args
-        return completion(**kwargs, **config_args)
+        forwarded: Final = keyword_arguments(
+            config_args,
+            completion,  # pyright: ignore[reportUnknownArgumentType]  # completion has untyped params
+        )
+        return completion(**kwargs, **_ForwardedCompletionParams(**forwarded))
     else:
         raise ValueError(
             "No config path set, please set a config path using `litellm.config_path = 'path/to/config.json'`"
@@ -9844,7 +10267,7 @@ from litellm.litellm_core_utils.streaming_chunk_builder_utils import (  # noqa: 
 async def acount_tokens(
     model: str,
     messages: list[dict[str, object]] | None = None,
-    tools: list[dict[str, Any]] | None = None,
+    tools: list[dict[str, object]] | None = None,
     system: str | None = None,
     api_key: str | None = None,
     api_base: str | None = None,

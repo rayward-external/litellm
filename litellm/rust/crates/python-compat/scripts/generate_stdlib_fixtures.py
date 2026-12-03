@@ -8,13 +8,15 @@
 rows record `datetime.fromisoformat(text)` as microseconds since the epoch, `aware` when it
 has an offset and `naive` (read as UTC) when not, or neither when it raises `ValueError`.
 `fixed` rows record `format(value, f".{precision}f")`, `number_str` rows `str(value)` for an
-`int` or `float`, and `isspace` lists every code point whose `str.isspace()` is true.
+`int` or `float`, `int_of_float_text` rows `int(float(text))` as a decimal string, or neither
+when it raises, and `isspace` lists every code point whose `str.isspace()` is true.
 """
 
 import json
 import math
 import sys
 from datetime import datetime, timedelta, timezone
+from typing import Final
 from urllib.parse import quote
 
 QUOTE_TEXTS = [
@@ -214,6 +216,30 @@ NUMBERS = [
     -math.inf,
 ]
 
+INT_OF_FLOAT_TEXTS: Final = (
+    "0",
+    "3",
+    "3.9",
+    "-3.9",
+    " 42 ",
+    "+7.0",
+    "-0.0",
+    "1e3",
+    "1.5e-3",
+    "1_000.5",
+    "1__0",
+    "9007199254740993",
+    "9223372036854775807",
+    "1e30",
+    "1e400",
+    "nan",
+    "inf",
+    "-Infinity",
+    "0x10",
+    "abc",
+    "",
+)
+
 EPOCH = datetime(1970, 1, 1)
 
 
@@ -234,6 +260,13 @@ def number_str(value):
 def fixed(value, precision):
     shown = value if math.isfinite(value) else repr(value)
     return {"value": shown, "precision": precision, "text": format(value, f".{precision}f")}
+
+
+def int_of_float_text(text: str) -> dict[str, str]:
+    try:
+        return {"text": text, "int": str(int(float(text)))}
+    except (ValueError, OverflowError):
+        return {"text": text}
 
 
 def utc(seconds, micros):
@@ -264,6 +297,7 @@ if __name__ == "__main__":
             "fromisoformat": [fromisoformat(text) for text in ISO_TEXTS],
             "fixed": [fixed(value, precision) for value, precision in FIXED],
             "number_str": [number_str(value) for value in NUMBERS],
+            "int_of_float_text": [int_of_float_text(text) for text in INT_OF_FLOAT_TEXTS],
             "isspace": [code for code in range(sys.maxunicode + 1) if chr(code).isspace()],
         },
         sys.stdout,

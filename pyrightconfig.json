@@ -12,6 +12,7 @@
                 "tests/e2e/guardrails",
                 "tests/e2e/perf",
                 "tests/e2e/logging",
+                "tests/e2e/llm_translation",
                 "litellm/proxy-extras"
             ]
         }
