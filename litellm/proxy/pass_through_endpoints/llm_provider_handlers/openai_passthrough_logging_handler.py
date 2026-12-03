@@ -1436,7 +1436,7 @@ class OpenAIPassthroughLoggingHandler(BasePassthroughLoggingHandler):
                 "custom_llm_provider": custom_llm_provider,
                 "call_type": litellm_logging_obj.call_type,
                 "messages": litellm_logging_obj.model_call_details.get("messages"),
-                "litellm_params": litellm_params,
+                "litellm_params": litellm_params_for_logging,
                 "litellm_call_id": litellm_logging_obj.model_call_details.get("litellm_call_id"),
                 "stream": stream,
             }
