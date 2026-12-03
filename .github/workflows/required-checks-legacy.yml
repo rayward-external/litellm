@@ -422,9 +422,10 @@ jobs:
   # upstream still runs in the job it moved to, under the name protection
   # requires. They live in this fork-only file because a `-X theirs` sync merge
   # cannot drop them here.
-  # REMOVAL CONDITION: an admin retargets these three required contexts on main
-  # (code-quality, already required, runs secret-scan's and semgrep's commands;
-  # nothing required runs assert-shard-coverage's, since plan is not required).
+  # REMOVAL CONDITION: an admin retargets these three required contexts on main.
+  # The commands are already gated by other required contexts: code-quality runs
+  # secret-scan's and semgrep's, and `unit passed` needs plan, which runs
+  # assert-shard-coverage's.
   secret-scan:
     name: secret-scan
     permissions:
