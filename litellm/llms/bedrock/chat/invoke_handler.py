@@ -464,6 +464,7 @@ class AWSEventStreamDecoder:
         self._thinking_content_block_index: int | None = None
         self._provider_reasoning_tokens: int | None = None
         self._llama_prompt_tokens: int | None = None
+        self.accumulated_reasoning_content: str = ""
 
     def check_empty_tool_call_args(self) -> bool:
         """

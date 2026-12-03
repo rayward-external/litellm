@@ -998,7 +998,7 @@ z3POqharHd7mXhrNdEhmcRexhPXJqAeTnpACXtV2PeBXXVfQqzK+ApDygw81M7yf
             Signer::RsaB => EncodingKey::from_rsa_pem(RSA_B_PEM.as_bytes()),
             Signer::Ec => EncodingKey::from_ec_pem(EC_PEM.as_bytes()),
             Signer::Ed => EncodingKey::from_ed_pem(ED_PEM.as_bytes()),
-            Signer::Secret => Ok(EncodingKey::from_secret(b"shared-secret")),
+            Signer::Secret => EncodingKey::from_secret(b"shared-secret"),
             Signer::Rsa1024 => EncodingKey::from_rsa_pem(RSA_1024_PEM.as_bytes()),
             Signer::Rsa2049 => EncodingKey::from_rsa_pem(RSA_2049_PEM.as_bytes()),
         }

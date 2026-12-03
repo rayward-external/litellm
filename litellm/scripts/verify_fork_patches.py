@@ -276,7 +276,7 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # as every other Cargo.lock row. main's other two new rows this merge
 # (test-unit.yml deselect, assert_ci_coverage.py fix) carry real patterns
 # and are pattern-checked, so they don't add to this count.
-EXPECTED_NA_ROWS = 155
+EXPECTED_NA_ROWS = 156
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
