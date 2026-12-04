@@ -38,7 +38,7 @@ RUN curl -fsSL -o openssl.tar.gz "https://github.com/openssl/openssl/releases/do
     install -m 0755 libssl.so.3 libcrypto.so.3 /runtime/usr/lib/ && \
     ln -s /etc/ssl/cert.pem /etc/ssl/certs /runtime/opt/prisma-openssl/ssl/
 
-FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS pgbouncer-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:2e22ccbdda930c47e6b315a6a41a7480c595fc0a0ddfadda0fad58b1edb86e54 AS pgbouncer-os-standard
 ARG PGBOUNCER_VERSION
 ARG PGBOUNCER_SHA256
 ARG OPENSSL_STREAM
@@ -82,7 +82,7 @@ COPY litellm/ui/litellm-dashboard/ ./
 RUN NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
 # Builder stage
-FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS builder-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:2e22ccbdda930c47e6b315a6a41a7480c595fc0a0ddfadda0fad58b1edb86e54 AS builder-os-standard
 
 ARG OPENSSL_STREAM
 WORKDIR /app
@@ -229,7 +229,7 @@ RUN mkdir -p /var/lib/litellm/ui /var/lib/litellm/assets && \
     cp litellm/proxy/logo.png /var/lib/litellm/assets/logo.png && \
     touch /var/lib/litellm/ui/.litellm_ui_ready
 
-FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS liteadmin-builder
+FROM cgr.dev/chainguard/wolfi-base@sha256:2e22ccbdda930c47e6b315a6a41a7480c595fc0a0ddfadda0fad58b1edb86e54 AS liteadmin-builder
 COPY --from=uvbin /uv /usr/local/bin/uv
 RUN apk add --no-cache python-3.13
 ADD --checksum=sha256:4fb1847e28e2be30ba76dac94f02c4903291326516a0f4ba772f6ffb8b25d05c \
@@ -240,7 +240,7 @@ RUN mkdir /tmp/liteadmin && tar xzf /tmp/liteadmin.tar.gz --strip-components=1 -
     uv pip install --python /opt/liteadmin/bin/python --no-deps /tmp/liteadmin
 
 # Runtime stage
-FROM cgr.dev/chainguard/wolfi-base@sha256:ae9575b121f5776e2f04e192064bc2c5665af9d1c425d620dc773aca31698712 AS runtime-os-standard
+FROM cgr.dev/chainguard/wolfi-base@sha256:2e22ccbdda930c47e6b315a6a41a7480c595fc0a0ddfadda0fad58b1edb86e54 AS runtime-os-standard
 ARG LITELLM_RELEASE_TAG=""
 ARG OPENSSL_STREAM
 ENV LITELLM_RELEASE_TAG=${LITELLM_RELEASE_TAG}
