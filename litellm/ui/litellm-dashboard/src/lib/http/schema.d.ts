@@ -47910,53 +47910,8 @@ export interface components {
          * @enum {string}
          */
         RequestType: "code_generation" | "code_understanding" | "technical_design" | "analytical_reasoning" | "writing" | "factual_lookup" | "general";
-        /** RerankBilledUnits */
-        RerankBilledUnits: {
-            /** Input Tokens */
-            input_tokens?: number | null;
-            /** Output Tokens */
-            output_tokens?: number | null;
-            /** Search Units */
-            search_units?: number | null;
-            /** Total Tokens */
-            total_tokens?: number | null;
-        };
-        /** RerankResponse */
         RerankResponse: {
-            /** Id */
-            id?: string | null;
-            meta?: components["schemas"]["RerankResponseMeta"] | null;
-            /** Results */
-            results?: components["schemas"]["RerankResponseResult"][] | null;
-        };
-        /** RerankResponseDocument */
-        RerankResponseDocument: {
-            /** Text */
-            text: string;
-        };
-        /** RerankResponseMeta */
-        RerankResponseMeta: {
-            /** Api Version */
-            api_version?: {
-                [key: string]: unknown;
-            } | null;
-            billed_units?: components["schemas"]["RerankBilledUnits"] | null;
-            tokens?: components["schemas"]["RerankTokens"] | null;
-        };
-        /** RerankResponseResult */
-        RerankResponseResult: {
-            document?: components["schemas"]["RerankResponseDocument"];
-            /** Index */
-            index: number;
-            /** Relevance Score */
-            relevance_score: number;
-        };
-        /** RerankTokens */
-        RerankTokens: {
-            /** Input Tokens */
-            input_tokens?: number | null;
-            /** Output Tokens */
-            output_tokens?: number | null;
+            [key: string]: unknown;
         };
         /** ResetSpendRequest */
         ResetSpendRequest: {
