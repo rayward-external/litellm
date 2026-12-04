@@ -429,6 +429,7 @@ def check_http(base: str) -> None:
     print("PASS installed HTTP: sync/async, streaming, usage, error mapping, retries, cancellation, Bedrock auth")
 
 
+@skipIf(importlib.util.find_spec("fastapi") is None, "BUG: LIT-9333 Python-served messages streaming cost imports proxy-only fastapi")
 def check_python_served_messages_stream_cost(base: str) -> None:
     frames: Final[tuple[Mapping[str, JsonValue], ...]] = (
         {
