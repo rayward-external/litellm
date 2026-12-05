@@ -75,7 +75,10 @@ from litellm.integrations.custom_guardrail import (
 )
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.lens.policy import LENS_LOGGING_POLICY_PARAM, lens_policy_for_auth
-from litellm.integrations.otel.model.semconv import PASSTHROUGH_OPERATION_KEY, GenAIOperation
+from litellm.integrations.otel.model.semconv import (
+    PASSTHROUGH_OPERATION_KEY,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    GenAIOperation,
+)
 from litellm.litellm_core_utils.core_helpers import (
     as_object_list,
     as_str_mapping,

@@ -21,9 +21,13 @@ import sys
 import time
 import traceback
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
-from concurrent import futures
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from copy import deepcopy
+from concurrent import futures  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+from concurrent.futures import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    FIRST_COMPLETED,
+    ThreadPoolExecutor,
+    wait,
+)
+from copy import deepcopy  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 from dataclasses import dataclass, replace
 from functools import partial
 from types import MappingProxyType
@@ -4757,7 +4761,7 @@ def _native_output_attempt_timeout(
     return retry_timeout
 
 
-def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     params: Final = ctx.optional_params
     tier: Final = params.get("service_tier")
     converse_params: Final = as_str_mapping(params.get("serviceTier"))
