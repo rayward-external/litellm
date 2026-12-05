@@ -105,6 +105,7 @@ from litellm.types.utils import (
     ChatCompletionAudioResponse,
     ChatCompletionTokenLogprob,
     ChoiceLogprobs,
+    Choices,
     CompletionTokensDetailsWrapper,
     PromptTokensDetailsWrapper,
     TopLogprob,
@@ -455,7 +456,7 @@ def _is_nameless_function_call(part: HttpxPartType) -> bool:
     return call is not None and not call.get("name")
 
 
-def _flag_dropped_function_call(choice: litellm.Choices, candidate: Candidates) -> litellm.Choices:
+def _flag_dropped_function_call(choice: Choices, candidate: Candidates) -> Choices:
     """A choice left with no output by a dropped nameless functionCall is marked MALFORMED_FUNCTION_CALL, so
     _malformed_without_output_error fails it as retryable, like the malformed finish Gemini reports itself."""
     if (
