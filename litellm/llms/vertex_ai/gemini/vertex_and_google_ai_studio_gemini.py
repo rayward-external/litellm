@@ -105,6 +105,7 @@ from litellm.types.utils import (
     ChatCompletionAudioResponse,
     ChatCompletionTokenLogprob,
     ChoiceLogprobs,
+    Choices,
     CompletionTokensDetailsWrapper,
     PromptTokensDetailsWrapper,
     TopLogprob,
@@ -447,6 +448,35 @@ def malformed_without_output_message(response: ModelResponse) -> str | None:
 def _malformed_without_output_error(response: ModelResponse, headers: httpx.Headers) -> VertexAIError | None:
     message: Final = malformed_without_output_message(response)
     return None if message is None else VertexAIError(status_code=500, message=message, headers=headers)
+
+
+def _is_nameless_function_call(part: HttpxPartType) -> bool:
+    """Gemini can return a functionCall part without a name. It names no tool, so it is dropped, not a tool call."""
+    # `in` and indexing, not .get: HttpxFunctionCall.args is a bare dict, so every .get overload is partly Unknown.
+    if "functionCall" not in part:
+        return False
+    call: Final = part["functionCall"]
+    return "name" not in call or not call["name"]
+
+
+def _flag_dropped_function_call(choice: Choices, candidate: Candidates) -> Choices:
+    """A choice left with no output by a dropped nameless functionCall is marked MALFORMED_FUNCTION_CALL, so
+    _malformed_without_output_error fails it as retryable, like the malformed finish Gemini reports itself."""
+    if (
+        candidate.get("finishReason") in _MALFORMED_FINISH_REASONS
+        or not any(map(_is_nameless_function_call, _candidate_parts(candidate)))
+        or any(getattr(choice.message, field, None) for field in _OUTPUT_FIELDS)
+    ):
+        return choice
+    return choice.model_copy(
+        update={
+            "provider_specific_fields": {
+                # Choices deletes the attribute when it is None (a candidate with no finishReason).
+                **(getattr(choice, "provider_specific_fields", None) or {}),
+                "native_finish_reason": "MALFORMED_FUNCTION_CALL",
+            }
+        }
+    )
 
 
 def _served_model_name(model_version: object) -> str | None:
@@ -2978,10 +3008,15 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
         function: ChatCompletionToolCallFunctionChunk | None = None
         _tools: list[ChatCompletionToolCallChunk] = []
         for part in parts:
-            if "functionCall" in part:
+            if "functionCall" in part and not _is_nameless_function_call(part):
                 _function_chunk: ChatCompletionToolCallFunctionChunk = {
                     "name": part["functionCall"]["name"],
-                    "arguments": json.dumps(part["functionCall"]["args"], ensure_ascii=False),
+                    # A named call without args has no arguments. Not .get (basedpyright) nor x[k] if k in x (SIM401).
+                    "arguments": (
+                        json.dumps(part["functionCall"]["args"], ensure_ascii=False)
+                        if "args" in part["functionCall"]
+                        else "{}"
+                    ),
                 }
                 # Extract thought signature if present
                 thought_signature = part.get("thoughtSignature")
@@ -3829,7 +3864,7 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
                         else None
                     ),
                 )
-                model_response.choices.append(choice)
+                model_response.choices.append(_flag_dropped_function_call(choice, candidate))
 
         return (
             grounding_metadata,

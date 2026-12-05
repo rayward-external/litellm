@@ -171,8 +171,7 @@ class TestFunctionCallArgsSerialization:
     def test_args_missing_key(self):
         """Test case: args key is missing from functionCall.
 
-        This will raise a KeyError because the code directly accesses part["functionCall"]["args"]
-        without checking if the key exists. This is a bug that should be fixed.
+        A named call without args is a call with no arguments, serialized as {}.
         """
         parts: List[HttpxPartType] = [
             {
@@ -183,11 +182,29 @@ class TestFunctionCallArgsSerialization:
             }
         ]
 
-        # This should raise KeyError because args key is missing
-        with pytest.raises(KeyError):
-            VertexGeminiConfig._transform_parts(
-                parts=parts, cumulative_tool_call_idx=0, is_function_call=False
-            )
+        function, tools, idx = VertexGeminiConfig._transform_parts(
+            parts=parts, cumulative_tool_call_idx=0, is_function_call=False
+        )
+
+        assert tools is not None
+        assert [(tool["function"]["name"], json.loads(tool["function"]["arguments"])) for tool in tools] == [
+            ("get_weather", {})
+        ]
+        assert (function, idx) == (None, 1)
+
+    @pytest.mark.parametrize("is_function_call", [False, True], ids=["tool_calls", "function_call"])
+    @pytest.mark.parametrize(
+        "nameless_call",
+        [{"args": {"city": "Oslo"}}, {"name": "", "args": {"city": "Oslo"}}, {}],
+        ids=["missing_name", "empty_name", "no_name_no_args"],
+    )
+    def test_nameless_function_call_is_skipped(self, is_function_call: bool, nameless_call: dict[str, object]):
+        """A Gemini model returned a functionCall part without a name: it is no tool call and must not raise."""
+        parts: List[HttpxPartType] = [{"functionCall": nameless_call}]
+
+        assert VertexGeminiConfig._transform_parts(
+            parts=parts, cumulative_tool_call_idx=3, is_function_call=is_function_call
+        ) == (None, None, 3)
 
     def test_multiple_function_calls(self):
         """Test case: multiple function calls in parts."""
