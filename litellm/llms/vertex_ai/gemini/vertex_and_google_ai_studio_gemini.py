@@ -467,7 +467,8 @@ def _flag_dropped_function_call(choice: litellm.Choices, candidate: Candidates) 
     return choice.model_copy(
         update={
             "provider_specific_fields": {
-                **(choice.provider_specific_fields or {}),
+                # Choices deletes the attribute when it is None (a candidate with no finishReason).
+                **(getattr(choice, "provider_specific_fields", None) or {}),
                 "native_finish_reason": "MALFORMED_FUNCTION_CALL",
             }
         }

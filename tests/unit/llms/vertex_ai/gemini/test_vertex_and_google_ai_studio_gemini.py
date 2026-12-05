@@ -14826,8 +14826,10 @@ GEMINI_4_CARBON_STREAM_URL: Final = (
 )
 
 
-def _single_candidate(*parts: Mapping[str, object], finish: str = "STOP") -> Mapping[str, object]:
-    return {"content": {"role": "model", "parts": list(parts)}, "finishReason": finish, "index": 0}
+def _single_candidate(*parts: Mapping[str, object], finish: str | None = "STOP") -> Mapping[str, object]:
+    """One candidate; finish=None leaves finishReason out, which Choices answers by deleting provider_specific_fields."""
+    candidate: Final = {"content": {"role": "model", "parts": list(parts)}, "index": 0}
+    return candidate if finish is None else {**candidate, "finishReason": finish}
 
 
 @pytest.mark.asyncio
@@ -14838,11 +14840,12 @@ def _single_candidate(*parts: Mapping[str, object], finish: str = "STOP") -> Map
         (({"functionCall": {"name": ""}},), "STOP"),
         ((_NAMELESS_CALL, {"text": ""}), "STOP"),
         (({"functionCall": {}},), "MALFORMED_FUNCTION_CALL"),
+        ((_NAMELESS_CALL,), None),
     ),
-    ids=("missing-name", "empty-name-no-args", "beside-empty-text", "gemini-reports-malformed-too"),
+    ids=("missing-name", "empty-name-no-args", "beside-empty-text", "gemini-reports-malformed-too", "no-finish-reason"),
 )
 async def test_gemini_nameless_function_call_alone_raises_a_retriable_500_not_a_422(
-    parts: tuple[Mapping[str, object], ...], finish: str
+    parts: tuple[Mapping[str, object], ...], finish: str | None
 ) -> None:
     """A Gemini model returned a functionCall part without a name and nothing else, with no tools declared."""
     with pytest.raises(litellm.InternalServerError) as raised:
