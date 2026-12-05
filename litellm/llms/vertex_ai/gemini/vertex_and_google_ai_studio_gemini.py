@@ -449,6 +449,31 @@ def _malformed_without_output_error(response: ModelResponse, headers: httpx.Head
     return None if message is None else VertexAIError(status_code=500, message=message, headers=headers)
 
 
+def _is_nameless_function_call(part: HttpxPartType) -> bool:
+    """Gemini can return a functionCall part without a name. It names no tool, so it is dropped, not a tool call."""
+    call: Final = part.get("functionCall")
+    return call is not None and not call.get("name")
+
+
+def _flag_dropped_function_call(choice: litellm.Choices, candidate: Candidates) -> litellm.Choices:
+    """A choice left with no output by a dropped nameless functionCall is marked MALFORMED_FUNCTION_CALL, so
+    _malformed_without_output_error fails it as retryable, like the malformed finish Gemini reports itself."""
+    if (
+        candidate.get("finishReason") in _MALFORMED_FINISH_REASONS
+        or not any(map(_is_nameless_function_call, _candidate_parts(candidate)))
+        or any(getattr(choice.message, field, None) for field in _OUTPUT_FIELDS)
+    ):
+        return choice
+    return choice.model_copy(
+        update={
+            "provider_specific_fields": {
+                **(choice.provider_specific_fields or {}),
+                "native_finish_reason": "MALFORMED_FUNCTION_CALL",
+            }
+        }
+    )
+
+
 def _served_model_name(model_version: object) -> str | None:
     if not isinstance(model_version, str) or not model_version:
         return None
@@ -2978,10 +3003,10 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
         function: ChatCompletionToolCallFunctionChunk | None = None
         _tools: list[ChatCompletionToolCallChunk] = []
         for part in parts:
-            if "functionCall" in part:
+            if "functionCall" in part and not _is_nameless_function_call(part):
                 _function_chunk: ChatCompletionToolCallFunctionChunk = {
                     "name": part["functionCall"]["name"],
-                    "arguments": json.dumps(part["functionCall"]["args"], ensure_ascii=False),
+                    "arguments": json.dumps(part["functionCall"].get("args", {}), ensure_ascii=False),
                 }
                 # Extract thought signature if present
                 thought_signature = part.get("thoughtSignature")
@@ -3829,7 +3854,7 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
                         else None
                     ),
                 )
-                model_response.choices.append(choice)
+                model_response.choices.append(_flag_dropped_function_call(choice, candidate))
 
         return (
             grounding_metadata,

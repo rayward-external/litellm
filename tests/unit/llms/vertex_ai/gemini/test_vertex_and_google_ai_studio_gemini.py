@@ -14819,6 +14819,94 @@ async def test_gemini_malformed_finish_with_no_output_bills_the_tokens_on_the_fa
     assert cast(float, capture.failures[0]["response_cost"]) > 0
 
 
+_NAMELESS_CALL: Final = {"functionCall": {"args": {"city": "Oslo"}}}
+_OSLO_WEATHER_CALL: Final = {"functionCall": {"name": "get_weather", "args": {"city": "Oslo"}}}
+GEMINI_4_CARBON_STREAM_URL: Final = (
+    r"https://generativelanguage\.googleapis\.com/v1\w+/models/gemini-4-carbon:streamGenerateContent\?alt=sse"
+)
+
+
+def _single_candidate(*parts: Mapping[str, object], finish: str = "STOP") -> Mapping[str, object]:
+    return {"content": {"role": "model", "parts": list(parts)}, "finishReason": finish, "index": 0}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("parts", "finish"),
+    (
+        ((_NAMELESS_CALL,), "STOP"),
+        (({"functionCall": {"name": ""}},), "STOP"),
+        ((_NAMELESS_CALL, {"text": ""}), "STOP"),
+        (({"functionCall": {}},), "MALFORMED_FUNCTION_CALL"),
+    ),
+    ids=("missing-name", "empty-name-no-args", "beside-empty-text", "gemini-reports-malformed-too"),
+)
+async def test_gemini_nameless_function_call_alone_raises_a_retriable_500_not_a_422(
+    parts: tuple[Mapping[str, object], ...], finish: str
+) -> None:
+    """A Gemini model returned a functionCall part without a name and nothing else, with no tools declared."""
+    with pytest.raises(litellm.InternalServerError) as raised:
+        await _ask_gemini_4_carbon((_single_candidate(*parts, finish=finish),))
+
+    assert raised.value.status_code == 500
+    assert "MALFORMED_FUNCTION_CALL and returned no output" in str(raised.value)
+
+
+@pytest.mark.asyncio
+async def test_gemini_nameless_function_call_beside_text_returns_the_text_and_no_tool_call() -> None:
+    response: Final = await _ask_gemini_4_carbon((_single_candidate(_NAMELESS_CALL, {"text": "Oslo is 4C."}),))
+
+    choice: Final = response.choices[0]
+    assert (choice.finish_reason, choice.message.content, choice.message.tool_calls) == ("stop", "Oslo is 4C.", None)
+    assert choice.provider_specific_fields == {"native_finish_reason": "STOP"}
+
+
+@pytest.mark.asyncio
+async def test_gemini_nameless_function_call_beside_a_named_one_returns_only_the_named_call() -> None:
+    response: Final = await _ask_gemini_4_carbon((_single_candidate(_NAMELESS_CALL, _OSLO_WEATHER_CALL),))
+
+    choice: Final = response.choices[0]
+    assert choice.finish_reason == "tool_calls"
+    assert [
+        (call.function.name, json.loads(call.function.arguments)) for call in choice.message.tool_calls or ()
+    ] == [("get_weather", {"city": "Oslo"})]
+
+
+@pytest.mark.usefixtures("_gemini_httpx_transport")
+@pytest.mark.respx(assert_all_called=True)
+@pytest.mark.parametrize(
+    ("parts", "expected"),
+    (
+        ((_NAMELESS_CALL,), []),
+        ((_NAMELESS_CALL, _OSLO_WEATHER_CALL), [(0, "get_weather", {"city": "Oslo"})]),
+    ),
+    ids=("nameless-alone", "beside-a-named-call"),
+)
+async def test_gemini_streamed_nameless_function_call_is_skipped_without_raising(
+    respx_mock: respx.MockRouter,
+    parts: tuple[Mapping[str, object], ...],
+    expected: list[tuple[int, str, Mapping[str, object]]],
+) -> None:
+    respx_mock.post(url__regex=GEMINI_4_CARBON_STREAM_URL).mock(
+        return_value=_gemini_sse({"candidates": [_single_candidate(*parts)], "usageMetadata": dict(_MALFORMED_USAGE)})
+    )
+
+    stream: Final = await litellm.acompletion(
+        model="gemini/gemini-4-carbon",
+        messages=[{"role": "user", "content": "What is the weather in Oslo?"}],
+        stream=True,
+        api_key="test-api-key",
+    )
+    chunks: Final = [chunk async for chunk in stream]
+
+    assert [
+        (call.index, call.function.name, json.loads(call.function.arguments or "{}"))
+        for chunk in chunks
+        if chunk.choices
+        for call in chunk.choices[0].delta.tool_calls or ()
+    ] == expected
+
+
 @pytest.mark.parametrize(
     ("const", "pinned"),
     [("a" * GEMINI_MAX_ENUM_BYTES, True), ("账" * (GEMINI_MAX_ENUM_BYTES // 3 + 1), False)],
