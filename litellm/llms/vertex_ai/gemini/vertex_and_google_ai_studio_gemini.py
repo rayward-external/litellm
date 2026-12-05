@@ -3011,8 +3011,11 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
             if "functionCall" in part and not _is_nameless_function_call(part):
                 _function_chunk: ChatCompletionToolCallFunctionChunk = {
                     "name": part["functionCall"]["name"],
-                    "arguments": json.dumps(
-                        part["functionCall"]["args"] if "args" in part["functionCall"] else {}, ensure_ascii=False
+                    # A named call without args has no arguments. Not .get (basedpyright) nor x[k] if k in x (SIM401).
+                    "arguments": (
+                        json.dumps(part["functionCall"]["args"], ensure_ascii=False)
+                        if "args" in part["functionCall"]
+                        else "{}"
                     ),
                 }
                 # Extract thought signature if present
