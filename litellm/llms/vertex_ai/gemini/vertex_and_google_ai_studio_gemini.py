@@ -452,8 +452,11 @@ def _malformed_without_output_error(response: ModelResponse, headers: httpx.Head
 
 def _is_nameless_function_call(part: HttpxPartType) -> bool:
     """Gemini can return a functionCall part without a name. It names no tool, so it is dropped, not a tool call."""
-    call: Final = part.get("functionCall")
-    return call is not None and not call.get("name")
+    # `in` and indexing, not .get: HttpxFunctionCall.args is a bare dict, so every .get overload is partly Unknown.
+    if "functionCall" not in part:
+        return False
+    call: Final = part["functionCall"]
+    return "name" not in call or not call["name"]
 
 
 def _flag_dropped_function_call(choice: Choices, candidate: Candidates) -> Choices:
@@ -3008,7 +3011,9 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
             if "functionCall" in part and not _is_nameless_function_call(part):
                 _function_chunk: ChatCompletionToolCallFunctionChunk = {
                     "name": part["functionCall"]["name"],
-                    "arguments": json.dumps(part["functionCall"].get("args", {}), ensure_ascii=False),
+                    "arguments": json.dumps(
+                        part["functionCall"]["args"] if "args" in part["functionCall"] else {}, ensure_ascii=False
+                    ),
                 }
                 # Extract thought signature if present
                 thought_signature = part.get("thoughtSignature")
