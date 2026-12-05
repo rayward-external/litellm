@@ -124,6 +124,18 @@ paths-ignore:
   # settings object (which also carries the secure fields) as reaching the
   # plain-text sink.
   - "litellm/ui/litellm-dashboard/src/app/(dashboard)/playground/components/chat/usePlaygroundSettings.ts"
+  # js/user-controlled-bypass FP (alert #1270), introduced by the 2026-12-03
+  # sync's signInAgainUrl() helper. isValidReturnUrl() (returnUrlUtils.ts) is
+  # a proper allowlist sanitizer -- it rejects backslash/CR/LF/TAB, requires
+  # either a single-leading-slash relative path or an exact origin match
+  # (same hostname, and in prod same port too) -- matching the CWE-807
+  # recommendation to validate against a fixed list of expected values.
+  # The branch here only chooses whether to embed that pre-validated URL as
+  # a query param on the login page; the login flow re-validates it again
+  # before ever navigating there. CodeQL's js/user-controlled-bypass query
+  # has no model for a hand-rolled boolean-returning validator as a barrier,
+  # so it flags the branch regardless of the sanitizer already in place.
+  - "litellm/ui/litellm-dashboard/src/app/(dashboard)/change-password/ChangePasswordForm.tsx"
   # js/xss-through-dom FP, re-flagged on every sync that touches these lines
   # (alerts #1063/#1064/#1066/#1067, all dismissed with the same reasoning):
   # both files' only DOM sink is `<img src={URL.createObjectURL(file)}>` for a

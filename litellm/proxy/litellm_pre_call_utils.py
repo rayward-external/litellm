@@ -68,6 +68,7 @@ from litellm.litellm_core_utils.core_helpers import (
     decoded_json_object,
     is_codex_user_agent,
     is_github_copilot_chat_user_agent,
+    is_opencode_user_agent,
     iter_items,
     keyword_arguments,
     normalize_drop_params,
@@ -710,6 +711,7 @@ _UNTRUSTED_METADATA_CONTROL_FIELDS: Final = (
     ORIGINAL_REQUEST_TAGS_SNAPSHOT_TAKEN_KEY,
     "_agentic_loop_depth",
     "max_agentic_loops",
+    "agent_actor_chain",
 )
 
 
@@ -747,6 +749,7 @@ ROUTER_RESERVED_METADATA_FIELDS: Final = frozenset(
     {
         "attempted_fallbacks",
         "client_seen_attempt",
+        "deployment_model_name",
         "failed_fallback_attempts",
         "original_model_group",
         "previous_models",
@@ -1427,7 +1430,7 @@ def should_auto_drop_params_for_agentic_cli(
 ) -> bool:
     """drop_params defaults to on for agentic coding clients so their client-specific
     params (e.g. Claude Code's thinking, Codex's service_tier, Copilot Chat's cot_id
-    on old assistant turns) don't fail requests routed to providers that reject them.
+    on old assistant turns, opencode's configured model options) don't fail requests routed to providers that reject them.
     A drop_params from the caller wins over this default, and the operator's
     ``litellm_settings`` turns it off only with a value that reads as false."""
     from litellm.llms.anthropic.common_utils import is_claude_code_user_agent
@@ -1436,6 +1439,7 @@ def should_auto_drop_params_for_agentic_cli(
         is_claude_code_user_agent(user_agent)
         or is_codex_user_agent(user_agent)
         or is_github_copilot_chat_user_agent(user_agent)
+        or is_opencode_user_agent(user_agent)
     ):
         return False
     if caller_set_drop_params:
@@ -1449,7 +1453,7 @@ def parse_litellm_settings_drop_params(value: object) -> bool:
     if normalized is None and value is not None:
         verbose_proxy_logger.warning(
             "litellm_settings.drop_params=%r is not a flag value, treating it as off, except for Claude Code, "
-            "Codex, and VS Code Copilot Chat requests, which keep their drop_params default on. "
+            "Codex, VS Code Copilot Chat, and opencode requests, which keep their drop_params default on. "
             "Set it to true or false",
             value,
         )
@@ -2532,15 +2536,16 @@ class LiteLLMProxyRequestSetup:
         user_api_key_logged_metadata: Final = LiteLLMProxyRequestSetup.get_sanitized_user_information_from_key(
             user_api_key_dict=user_api_key_dict
         )
-        if any(
-            key in data[_metadata_variable_name]
-            for key in ("user_api_key_app_id", "user_api_key_app_alias", "user_api_key_app_group_id")
-        ):
+        protected_keys: Final = (
+            "user_api_key_app_id",
+            "user_api_key_app_alias",
+            "user_api_key_app_group_id",
+            "agent_actor_chain",
+        )
+        if any(key in data[_metadata_variable_name] for key in protected_keys):
             incoming_metadata: Final = TypeAdapter(Mapping[str, object]).validate_python(data[_metadata_variable_name])
             data[_metadata_variable_name] = {  # rebind-ok: sanitize the legacy request metadata before trusted stamping
-                key: value
-                for key, value in incoming_metadata.items()
-                if key not in ("user_api_key_app_id", "user_api_key_app_alias", "user_api_key_app_group_id")
+                key: value for key, value in incoming_metadata.items() if key not in protected_keys
             }
         data[_metadata_variable_name].update(user_api_key_logged_metadata)
         data[_metadata_variable_name]["user_api_key"] = LiteLLMProxyRequestSetup.get_logged_api_key(user_api_key_dict)
@@ -2559,6 +2564,11 @@ class LiteLLMProxyRequestSetup:
                     "billing_agent_id": user_api_key_dict.agent_id or user_api_key_dict.invoked_agent_id,
                     "agent_execution_mode": managed_context.mode if managed_context else None,
                     "verified_human_user_id": managed_context.user_id if managed_context else None,
+                    **(
+                        {"agent_actor_chain": ",".join(managed_context.actor_chain)}
+                        if managed_context and managed_context.actor_chain
+                        else {}
+                    ),
                 }
             )
         )
@@ -3547,6 +3557,12 @@ async def add_litellm_data_to_request(
     data[_metadata_variable_name][  # rebind-ok: adds member budget for spend tracking
         "user_api_key_team_member_model_max_budget"
     ] = user_api_key_dict.team_member_model_max_budget
+    org_budgets: Final = user_api_key_dict.organization_model_max_budgets
+    data[_metadata_variable_name]["user_api_key_organization_model_max_budgets"] = org_budgets  # rebind-ok: out-param
+    project_budgets: Final = user_api_key_dict.project_model_max_budgets
+    data[_metadata_variable_name]["user_api_key_project_model_max_budgets"] = project_budgets  # rebind-ok: out-param
+    tag_model_budgets: Final = user_api_key_dict.tag_model_max_budgets
+    data[_metadata_variable_name]["user_api_key_tag_model_max_budgets"] = tag_model_budgets  # rebind-ok: out-param
     data[_metadata_variable_name].update(carried_budget_metadata(user_api_key_dict))
 
     data[_metadata_variable_name]["user_api_key_metadata"] = strip_callback_config(user_api_key_dict.metadata)

@@ -87,6 +87,7 @@ from litellm.proxy.management_endpoints.key_management_endpoints import (  # noq
     generate_key_helper_fn,
     prepare_metadata_fields,
     raise_on_logging_credential_change,
+    require_model_max_budget_license,
     validated_customer_key_metadata,
 )
 from litellm.proxy.management_helpers.audit_logs import with_audit_actor
@@ -1543,6 +1544,7 @@ def _update_internal_user_params(
                     _USER_MODEL_BUDGET_ADAPTER.validate_python({} if v is None else v)
                 except ValidationError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
+                require_model_max_budget_license(v)
                 non_default_values[k] = {} if v is None else v
         elif (
             v is not None
@@ -2339,11 +2341,10 @@ async def bulk_user_update(
                 if shared_values:
                     _ = await user_tx_db(transaction).update_many(
                         where={},
-                        data=(
-                            {**shared_values, "model_max_budget": json.dumps(shared_values["model_max_budget"])}
-                            if "model_max_budget" in shared_values
-                            else dict(shared_values)
-                        ),
+                        data={
+                            key: json.dumps(value) if key in ("metadata", "model_max_budget") else value
+                            for key, value in shared_values.items()
+                        },
                     )
                 if role_defaults:
                     _ = await update_many_in(
