@@ -52,7 +52,7 @@ version = "3.20.3"
 ecosystem = "PyPI"
 vulnerability.ignore = true
 effectiveUntil = 2027-02-01
-reason = "every filelock advisory against 3.20.3 is fixed only in 4.2.12 or 4.3.0, and all 4.x releases require Python >= 3.11 (3.20.x is the last 3.10-compatible line, PyPI requires_python checked 2026-12-05), so the Python 3.10 resolution stays on 3.20.3, held below 3.20.4 by the [tool.uv] constraint, while 3.11+ locks 4.3.3; the proxy image installs with Python 3.13 and ships 4.3.3. litellm's CLI takes FileLock only inside the owner-only ~/.litellm, and huggingface_hub takes it only in the Hugging Face cache, which litellm reaches only to download the Kimi K3 tokenizer, as for the two filelock entries above. Covers 3.20.3 only: an advisory whose range also hits the locked 4.3.3 stays UNCOVERED. Same date as every other Python 3.10 entry; remove once 3.10 is dropped"
+reason = "every filelock advisory against 3.20.3 is fixed only in 4.2.12 or 4.3.0, and filelock requires Python >= 3.11 from 4.1.1 on (4.1.0 is the last 3.10-compatible release and is itself vulnerable; PyPI requires_python checked 2026-12-05), so the Python 3.10 resolution stays on 3.20.3, held below 3.20.4 by the [tool.uv] constraint, while 3.11+ locks 4.3.3; the proxy image installs with Python 3.13 and ships 4.3.3. litellm's CLI takes FileLock only inside the owner-only ~/.litellm, and huggingface_hub takes it only in the Hugging Face cache, which litellm reaches only to download the Kimi K3 tokenizer, as for the two filelock entries above. Covers 3.20.3 only: an advisory whose range also hits the locked 4.3.3 stays UNCOVERED. Same date as every other Python 3.10 entry; remove once 3.10 is dropped"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0449"
