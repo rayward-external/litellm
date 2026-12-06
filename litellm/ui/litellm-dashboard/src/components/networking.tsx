@@ -6695,7 +6695,7 @@ export const userAgentSummaryCall = async (
   accessToken: string,
   startTime: Date,
   endTime: Date,
-  tagFilters?: string[],
+  filter?: readonly string[] | "ai-tools",
 ) => {
   /**
    * Get user agent summary statistics
@@ -6713,7 +6713,8 @@ export const userAgentSummaryCall = async (
       query: {
         start_date: formatDate(startTime),
         end_date: formatDate(endTime),
-        tag_filters: tagFilters && tagFilters.length > 0 ? tagFilters : undefined,
+        tag_filters: Array.isArray(filter) && filter.length > 0 ? [...filter] : undefined,
+        ai_tools: filter === "ai-tools" || undefined,
       },
     });
   } catch (error) {

@@ -226,11 +226,9 @@ def instrument_fastapi_app(
         )
         from starlette.middleware.errors import ServerErrorMiddleware
 
+        from litellm.integrations.otel.plumbing.context import claim_server_span
         from litellm.integrations.otel.plumbing.named_trace import ArrivalTimedTracerProvider, forget_named_trace
-        from litellm.integrations.otel.trace_response import (
-            UpstreamFirstTraceResponsePropagator,
-            claim_server_span,
-        )
+        from litellm.integrations.otel.trace_response import UpstreamFirstTraceResponsePropagator
 
         # Starlette freezes the middleware stack once the lifespan has run, and
         # instrumenting an already-started app silently no-ops (opentelemetry-instrumentation-fastapi
@@ -307,7 +305,7 @@ def trace_response_headers(span: "Span | None") -> Mapping[str, str]:
         )
         from opentelemetry.instrumentation.propagators import get_global_response_propagator
 
-        from litellm.integrations.otel.trace_response import claim_server_span
+        from litellm.integrations.otel.plumbing.context import claim_server_span
     except ImportError:
         return MappingProxyType({})
     claim_server_span(span)

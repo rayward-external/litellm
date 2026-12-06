@@ -2276,6 +2276,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/budget/scope/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Scopes
+         * @description Delete the selected budget scopes without deleting their budgets.
+         */
+        post: operations["delete_scopes_budget_scope_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budget/scope/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scope Info
+         * @description Read a scope's limit and spend for the current UTC budget window.
+         */
+        get: operations["scope_info_budget_scope_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budget/scope/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scopes
+         * @description List budget scopes with current-window spend, optionally for one team or organization.
+         */
+        get: operations["list_scopes_budget_scope_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budget/scope/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Scope
+         * @description Create a budget scope for a team or its members, optionally limited to AI tools.
+         */
+        post: operations["create_scope_budget_scope_new_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budget/scope/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Scope
+         * @description Update a scope's request match, grouping, or limit. Limit fields change the linked budget,
+         *     so every scope sharing that budget gets the new limit. Changing the match or grouping returns
+         *     the scope under a new scope_id.
+         */
+        post: operations["update_scope_budget_scope_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget/settings": {
         parameters: {
             query?: never;
@@ -28265,6 +28367,8 @@ export interface components {
             service_principal_id?: string | null;
             /** Tenant Id */
             tenant_id: string;
+            /** Workload Principal Id */
+            workload_principal_id?: string | null;
         };
         /**
          * AgentInterface
@@ -32243,6 +32347,10 @@ export interface components {
         };
         /** ChatCompletionAudioObject */
         ChatCompletionAudioObject: {
+            /** Audio Metadata */
+            audio_metadata?: {
+                [key: string]: unknown;
+            };
             cache_control?: components["schemas"]["ChatCompletionCachedContent"];
             input_audio: components["schemas"]["ChatCompletionInputAudio"];
             /**
@@ -32367,6 +32475,10 @@ export interface components {
         };
         /** ChatCompletionImageUrlObject */
         ChatCompletionImageUrlObject: {
+            /** Audio Metadata */
+            audio_metadata?: {
+                [key: string]: unknown;
+            };
             /** Detail */
             detail?: string;
             /** Format */
@@ -32380,6 +32492,10 @@ export interface components {
         };
         /** ChatCompletionInputAudio */
         ChatCompletionInputAudio: {
+            /** Audio Metadata */
+            audio_metadata?: {
+                [key: string]: unknown;
+            };
             /** Data */
             data: string;
             /** Format */
@@ -32452,6 +32568,13 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ChatCompletionSpeechMetadata */
+        ChatCompletionSpeechMetadata: {
+            /** Speaker */
+            speaker?: string;
+            /** Style */
+            style?: string;
+        };
         /** ChatCompletionSystemMessage */
         ChatCompletionSystemMessage: {
             cache_control?: components["schemas"]["ChatCompletionCachedContent"];
@@ -32468,6 +32591,7 @@ export interface components {
         /** ChatCompletionTextObject */
         ChatCompletionTextObject: {
             cache_control?: components["schemas"]["ChatCompletionCachedContent"];
+            speech_metadata?: components["schemas"]["ChatCompletionSpeechMetadata"];
             /** Text */
             text: string;
             /**
@@ -33940,6 +34064,12 @@ export interface components {
              * @default 3600
              */
             responses_websocket_session_limit_seconds: number;
+            /**
+             * Return Raw Model Name
+             * @description Preserve the upstream response model instead of replacing it with the requested model alias. Applies to streaming and non-streaming responses. The per-request raw-model opt-out remains supported.
+             * @default false
+             */
+            return_raw_model_name: boolean;
             /**
              * Return Wildcard Routes
              * @description When true, `/v1/models` lists wildcard routes like `openai/*` unless the request passes `return_wildcard_routes=false`.
@@ -39590,6 +39720,8 @@ export interface components {
              * @description Path to a ChatGPT OAuth auth.json for this deployment.
              */
             chatgpt_auth_file?: string | null;
+            /** Check Provider Endpoint */
+            check_provider_endpoint?: boolean | null;
             /** Citation Cost Per Token */
             citation_cost_per_token?: number | null;
             /** Client Id */
@@ -44401,6 +44533,8 @@ export interface components {
              * @default []
              */
             required_scopes: string[];
+            /** Workload Principal Id */
+            workload_principal_id?: string | null;
         };
         /** OpenAIBoxAnswer */
         OpenAIBoxAnswer: {
@@ -50265,6 +50399,76 @@ export interface components {
              */
             window_seconds: number;
         };
+        /** ScopeChange */
+        ScopeChange: {
+            /** Budget Duration */
+            budget_duration?: string | null;
+            /** Budget Id */
+            budget_id?: string | null;
+            /** Group By */
+            group_by?: string[] | null;
+            /** Match */
+            match?: {
+                [key: string]: string[];
+            } | null;
+            /** Max Budget */
+            max_budget?: number | null;
+        };
+        /** ScopeDelete */
+        ScopeDelete: {
+            /** Scope Ids */
+            scope_ids: string[];
+        };
+        /** ScopeMatch */
+        ScopeMatch: {
+            /** Ai Tool */
+            ai_tool?: string[] | null;
+            /** Org Id */
+            org_id?: string[] | null;
+            /** Team Id */
+            team_id: string[];
+            /** User Id */
+            user_id?: string[] | null;
+        };
+        /** ScopeUpdate */
+        ScopeUpdate: {
+            /** Budget Duration */
+            budget_duration?: string | null;
+            /** Budget Id */
+            budget_id?: string | null;
+            /** Group By */
+            group_by?: string[] | null;
+            /** Match */
+            match?: {
+                [key: string]: string[];
+            } | null;
+            /** Max Budget */
+            max_budget?: number | null;
+            /** Scope Id */
+            scope_id: string;
+        };
+        /** ScopeView */
+        ScopeView: {
+            /** Budget Duration */
+            budget_duration: string;
+            /** Budget Id */
+            budget_id: string;
+            /** By User */
+            by_user: {
+                [key: string]: number;
+            };
+            /** Group By */
+            group_by: "user_id"[];
+            match: components["schemas"]["ScopeMatch"];
+            /** Max Budget */
+            max_budget: number;
+            /** Resets At */
+            resets_at: string;
+            /** Scope Id */
+            scope_id: string;
+            /** Spend */
+            spend: number;
+        };
         /** ScoreAnswer */
         ScoreAnswer: {
             /** Confidence */
@@ -53507,6 +53711,8 @@ export interface components {
             contents?: {
                 [key: string]: unknown;
             }[] | null;
+            /** Drop Params */
+            drop_params?: boolean | null;
             /** Messages */
             messages?: {
                 [key: string]: unknown;
@@ -55810,6 +56016,8 @@ export interface components {
         UserAPIKeyAuth: {
             /** Access Group Ids */
             access_group_ids?: string[] | null;
+            /** Agent Binding Revision */
+            agent_binding_revision?: string | null;
             /** Agent Id */
             agent_id?: string | null;
             /**
@@ -57387,6 +57595,8 @@ export interface components {
              * @description Path to a ChatGPT OAuth auth.json for this deployment.
              */
             chatgpt_auth_file?: string | null;
+            /** Check Provider Endpoint */
+            check_provider_endpoint?: boolean | null;
             /** Citation Cost Per Token */
             citation_cost_per_token?: number | null;
             /** Client Id */
@@ -61448,6 +61658,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_scopes_budget_scope_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scope_info_budget_scope_info_get: {
+        parameters: {
+            query: {
+                scope_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scopes_budget_scope_list_get: {
+        parameters: {
+            query?: {
+                team_id?: string | null;
+                org_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_scope_budget_scope_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_scope_budget_scope_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeView"];
                 };
             };
             /** @description Validation Error */
@@ -84918,6 +85290,7 @@ export interface operations {
                 tag_filter?: string | null;
                 /** @description Filter by multiple specific tags (optional, takes precedence over tag_filter) */
                 tag_filters?: string[] | null;
+                ai_tools?: boolean;
             };
             header?: never;
             path?: never;
