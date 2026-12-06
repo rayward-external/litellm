@@ -660,7 +660,7 @@ def _messages_without_gemini_slices(
     return tuple(map(message_without_gemini_slices, messages))
 
 
-def _messages_readable_by_model(
+def _messages_readable_by_model(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     messages: Sequence[AllMessageValues],
     model: str,
     custom_llm_provider: str,

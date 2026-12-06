@@ -1585,7 +1585,7 @@ def _mistral_metadata_to_forward(
     return accepted
 
 
-def _client_metadata_to_forward(
+def _client_metadata_to_forward(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     client_metadata: Mapping[str, object],
     hooked_body: Mapping[str, object],
     url: str,
@@ -1597,7 +1597,7 @@ def _client_metadata_to_forward(
     return _mistral_metadata_to_forward(client_metadata, hooked_body, url, has_pre_call_guardrails)
 
 
-def _with_client_metadata(
+def _with_client_metadata(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     body: Mapping[str, object] | None, metadata: Mapping[str, object] | None
 ) -> Mapping[str, object] | None:
     if body is None or metadata is None:
@@ -1985,9 +1985,11 @@ async def pass_through_request(
             request_method=getattr(request, "method", None),
             cost_per_request=cost_per_request,
         )
-        hooked_body: Final = _json_object(_parsed_body)
-        forwarded_client_metadata: Final = _client_metadata_to_forward(
-            client_body.metadata, hooked_body, str(url), proxy_logging_obj.request_has_pre_call_guardrails
+        hooked_body: Final = _json_object(_parsed_body)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+        forwarded_client_metadata: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            _client_metadata_to_forward(
+                client_body.metadata, hooked_body, str(url), proxy_logging_obj.request_has_pre_call_guardrails
+            )
         )
         kwargs = HttpPassThroughEndpointHelpers.init_kwargs_for_pass_through_endpoint(  # rebind-ok: pre-existing rebinding on a rename-only line
             user_api_key_dict=user_api_key_dict,
