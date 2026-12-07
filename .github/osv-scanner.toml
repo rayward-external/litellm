@@ -198,3 +198,23 @@ reason = "Fixed in filelock 4.3.0 (2026-11-22), which requires Python >= 3.11. P
 id = "GHSA-x3f4-g3q6-f985"
 ignoreUntil = 2027-01-05
 reason = "Fixed in filelock 4.3.0 (2026-11-22), which requires Python >= 3.11. Python 3.11+ locks 4.3.2. Python 3.10 has no fixed release, and 3.20.3 has no SoftReadWriteLock. Remove when a Python 3.10 fix is available or 3.10 support ends"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-02-01
+reason = "litellm-rust/Cargo.lock's chrono 0.4.45 is flagged unmaintained (informational, no CVE, patched = [] in the advisory). Pulled in only transitively via sqlx-postgres (litellm-db's Postgres access); 0.4.45 is still the newest release, no fix exists to bump to. Remove once sqlx migrates off chrono or a maintained fork appears"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+ignoreUntil = 2027-02-01
+reason = "litellm-license pins rsa 0.9.10, which osv-scan flags for the Marvin Attack timing sidechannel (CVE-2023-49092). The crate's only private-key operation (signing in test_support.rs) is a dev-dependency used to mint local test fixtures, never network-exposed; the shipped path (signed.rs) only verifies with the public key, which has no secret to leak. rsa 0.10.0 is not a drop-in bump (drops the sha2 feature, changes Pss::new/new_with_salt's signature, and needs a TryCryptoRng-compatible RNG that rand::thread_rng() no longer satisfies), so adopting it is a real migration, not a version pin edit. Remove once litellm-license migrates to rsa 0.10+ (or a maintained constant-time fork) with its RNG call sites ported"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+ignoreUntil = 2027-02-01
+reason = "litellm-rust/Cargo.lock's pin-utils 0.1.1 is flagged unmaintained (informational notice, no CVE, patched = [] in the advisory). Pulled in only transitively via the AWS SDK crates (aws-smithy-http, aws-smithy-runtime, aws-smithy-types), used for Bedrock and AWS secrets/auth; the crate's registry index still lists 0.1.1 as the newest release, no fix published. Remove once the AWS SDK crates drop pin-utils or a maintained fork appears"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0440"
+ignoreUntil = 2027-02-01
+reason = "litellm-rust/Cargo.lock's astral-tokio-tar 0.6.4 is flagged unmaintained (informational notice, no CVE, no patched version listed in the advisory). Pulled in only transitively via testcontainers (litellm-rust's test harness for spinning up containers in integration tests), never a runtime dependency; no fixed release or maintained successor exists yet. Remove once testcontainers drops astral-tokio-tar or a maintained fork/successor ships"
