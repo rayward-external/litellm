@@ -5458,6 +5458,7 @@ class _Driver:
         stamp_error(self._plan, error, deployment, served)  # pyright: ignore[reportUnknownArgumentType]  # litellm's untyped helpers and request values
         self._core._endpoints.attempt_failed(self._plan, error, deployment, call, str(step.get("model")))  # pyright: ignore[reportPrivateUsage]  # see above
         self._last_error = error
+        self._credit_attempt_errors.append(error)
         if isinstance(error, (UnknownPreviousResponseError, MissingResponsesMessageRoleError)):
             self._ending_error = error
         if _answered_without_an_image(error) and self._answer_without_an_image is None:
