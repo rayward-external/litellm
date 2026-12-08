@@ -29,6 +29,15 @@ from litellm.types.passthrough_endpoints.pass_through_endpoints import (
 )
 
 
+class TestStreamedGeminiIsCostedByTheVertexPath:
+    def test_no_dead_gemini_streaming_handler_is_reintroduced(self) -> None:
+        """Streamed Gemini passthrough is already costed via VertexPassthroughLoggingHandler
+        (streaming_handler.py routes EndpointType.GEMINI through the same branch as
+        EndpointType.VERTEX_AI). A `_handle_logging_gemini_collected_chunks` on this class
+        would be unreachable dead code; see .github/fork-patches.txt."""
+        assert hasattr(GeminiPassthroughLoggingHandler, "_handle_logging_gemini_collected_chunks") is False
+
+
 class TestGeminiPassthroughLoggingHandler:
     """Test the Gemini passthrough logging handler for cost tracking."""
 

@@ -2,7 +2,7 @@ import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import Final
 from urllib.parse import urlsplit
 
 import httpx
@@ -266,64 +266,6 @@ class GeminiPassthroughLoggingHandler:
                 batch_id=batch.id,
                 unified_object_id=unified_object_id,
             ),
-        }
-
-    @staticmethod
-    def _handle_logging_gemini_collected_chunks(
-        litellm_logging_obj: LiteLLMLoggingObj,
-        passthrough_success_handler_obj: PassThroughEndpointLogging,
-        url_route: str,
-        request_body: dict[str, object],
-        endpoint_type: EndpointType,
-        start_time: datetime,
-        all_chunks: list[str],
-        model: str | None,
-        end_time: datetime,
-    ) -> PassThroughEndpointLoggingTypedDict:
-        """
-        Takes raw chunks from Gemini passthrough endpoint and logs them in litellm callbacks
-
-        - Builds complete response from chunks
-        - Creates standard logging object
-        - Logs in litellm callbacks
-        """
-        kwargs: dict[str, object] = {}
-        code_assist: Final = is_code_assist_generation(url_route)
-        resolved_model: Final = (
-            _code_assist_model(request_body)
-            if code_assist
-            else model or GeminiPassthroughLoggingHandler.extract_model_from_url(url_route)
-        )
-        complete_streaming_response: Final = GeminiPassthroughLoggingHandler._build_complete_streaming_response(
-            all_chunks=tuple(map(_code_assist_chunk, all_chunks)) if code_assist else all_chunks,
-            litellm_logging_obj=litellm_logging_obj,
-            model=resolved_model,
-            url_route=url_route,
-        )
-
-        if complete_streaming_response is None:
-            verbose_proxy_logger.error(
-                "Unable to build complete streaming response for Gemini passthrough endpoint, not logging..."
-            )
-            return {
-                "result": None,
-                "kwargs": kwargs,
-            }
-
-        kwargs = GeminiPassthroughLoggingHandler._create_gemini_response_logging_payload_for_generate_content(
-            litellm_model_response=complete_streaming_response,
-            model=resolved_model,
-            kwargs=kwargs,
-            start_time=start_time,
-            end_time=end_time,
-            logging_obj=litellm_logging_obj,
-            custom_llm_provider="gemini",
-            subscription=code_assist,
-        )
-
-        return {
-            "result": complete_streaming_response,
-            "kwargs": kwargs,
         }
 
     @staticmethod
