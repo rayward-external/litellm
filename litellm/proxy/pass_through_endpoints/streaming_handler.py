@@ -752,7 +752,9 @@ class PassThroughStreamingHandler:
             standard_logging_response_object = (  # rebind-ok: branch bind in shared if/elif dispatch
                 gemini_passthrough_logging_handler_result["result"]
             )
-            kwargs = gemini_passthrough_logging_handler_result["kwargs"]  # rebind-ok: branch bind in shared if/elif dispatch
+            kwargs = gemini_passthrough_logging_handler_result[
+                "kwargs"
+            ]  # rebind-ok: branch bind in shared if/elif dispatch
         elif endpoint_type == EndpointType.OPENAI:
             openai_passthrough_logging_handler_result: Final = (
                 OpenAIPassthroughLoggingHandler.handle_logging_openai_collected_chunks(
