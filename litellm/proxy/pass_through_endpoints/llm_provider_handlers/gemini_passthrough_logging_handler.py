@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from types import MappingProxyType
@@ -6,7 +5,7 @@ from typing import Final
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 import litellm
 from litellm._logging import verbose_proxy_logger
@@ -45,17 +44,6 @@ def is_code_assist_generation(url: str) -> bool:
 def _code_assist_model(request_body: Mapping[str, object]) -> str:
     model: Final = request_body.get("model")
     return model.removeprefix("models/") if isinstance(model, str) else "unknown"
-
-
-def _code_assist_chunk(chunk: str) -> str:
-    prefix, separator, payload = chunk.partition(":")
-    if prefix != "data" or not separator:
-        return chunk
-    try:
-        response: Final = _JSON_OBJECT.validate_json(payload).get("response")
-    except ValidationError:
-        return chunk
-    return f"data: {json.dumps(response)}" if isinstance(response, dict) else chunk
 
 
 class GeminiPassthroughLoggingHandler:

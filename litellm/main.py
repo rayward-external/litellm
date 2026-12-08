@@ -167,7 +167,10 @@ from litellm.litellm_core_utils.request_timeout_resolver import (
     get_configured_request_timeout,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.litellm_core_utils.tokenizer import Encoding as Tokenizer
-from litellm.litellm_core_utils.tool_fields import drop_policy, raise_if_a_forced_hosted_tool_stays
+from litellm.litellm_core_utils.tool_fields import (
+    drop_policy,
+    raise_if_a_forced_hosted_tool_stays,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from litellm.litellm_core_utils.url_utils import ensure_api_route
 from litellm.llms.base_llm import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     BaseConfig,
@@ -5969,7 +5972,7 @@ def _bridge_params_without_dropped_reasoning_fields(
     return {**optional_params, "extra_body": dict(kept)}
 
 
-def _responses_bridge_optional_params(
+def _responses_bridge_optional_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     mapped_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
     summary_alias: object,
     requested: RequestedReasoningEffort,
