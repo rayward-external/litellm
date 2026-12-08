@@ -35,6 +35,9 @@ from .background_response_creator import (
 from .llm_provider_handlers.anthropic_passthrough_logging_handler import (
     AnthropicPassthroughLoggingHandler,
 )
+from .llm_provider_handlers.gemini_passthrough_logging_handler import (
+    GeminiPassthroughLoggingHandler,
+)
 from .llm_provider_handlers.openai_agents_turn_billing import (
     agents_turn_start_from_stream,
     openai_agents_sessions_call,
@@ -716,13 +719,7 @@ class PassThroughStreamingHandler:
             )
             standard_logging_response_object = anthropic_passthrough_logging_handler_result["result"]
             kwargs = anthropic_passthrough_logging_handler_result["kwargs"]
-        elif endpoint_type in (EndpointType.VERTEX_AI, EndpointType.GEMINI):
-            # Gemini shares the Vertex handler rather than a dedicated one: both
-            # APIs emit the same chunk shape, and the handler itself resolves
-            # provider attribution (gemini vs vertex_ai) and pricing from the
-            # request rather than from endpoint_type. See
-            # test_streamed_gemini_is_costed_by_the_vertex_path and the removal
-            # note atop gemini_passthrough_logging_handler.py.
+        elif endpoint_type == EndpointType.VERTEX_AI:
             vertex_passthrough_logging_handler_result: Final = (
                 VertexPassthroughLoggingHandler.handle_logging_vertex_collected_chunks(
                     litellm_logging_obj=litellm_logging_obj,
@@ -738,6 +735,24 @@ class PassThroughStreamingHandler:
             )
             standard_logging_response_object = vertex_passthrough_logging_handler_result["result"]
             kwargs = vertex_passthrough_logging_handler_result["kwargs"]
+        elif endpoint_type == EndpointType.GEMINI:
+            gemini_passthrough_logging_handler_result: Final = (
+                GeminiPassthroughLoggingHandler._handle_logging_gemini_collected_chunks(  # pyright: ignore[reportPrivateUsage]  # mirrors sibling handler dispatch
+                    litellm_logging_obj=litellm_logging_obj,
+                    passthrough_success_handler_obj=passthrough_success_handler_obj,
+                    url_route=url_route,
+                    request_body=request_body,
+                    endpoint_type=endpoint_type,
+                    start_time=start_time,
+                    all_chunks=all_chunks,
+                    end_time=end_time,
+                    model=model,
+                )
+            )
+            standard_logging_response_object = (  # rebind-ok: branch bind in shared if/elif dispatch
+                gemini_passthrough_logging_handler_result["result"]
+            )
+            kwargs = gemini_passthrough_logging_handler_result["kwargs"]  # rebind-ok: branch bind in shared if/elif dispatch
         elif endpoint_type == EndpointType.OPENAI:
             openai_passthrough_logging_handler_result: Final = (
                 OpenAIPassthroughLoggingHandler.handle_logging_openai_collected_chunks(

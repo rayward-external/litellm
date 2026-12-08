@@ -279,7 +279,20 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # 2026-12-08 security sweep: +1. New litellm/rust/Cargo.lock row recording
 # the serde_json 1.0.154->1.0.157 bump (RUSTSEC-2026-0649/0650) -- not
 # pattern-checked, same as every other Cargo.lock row.
-EXPECTED_NA_ROWS = 157
+# 2026-12-08 sync: +3. REMOVAL CONDITION MET on all three gemini_passthrough_logging_handler.py
+# dead-code rows (originally PR #138, then the 2026-08-27 and 2026-11-24 recurrences) plus the
+# test_streaming_handler.py "EndpointType.GEMINI is deliberately absent" row: this sync's new
+# antigravity/code-assist feature makes get_endpoint_type actually return EndpointType.GEMINI for
+# code-assist URLs (litellm/proxy/pass_through_endpoints/pass_through_endpoints.py's
+# is_code_assist_generation check), so streaming_handler.py's separate EndpointType.GEMINI dispatch
+# branch calling GeminiPassthroughLoggingHandler._handle_logging_gemini_collected_chunks is now
+# genuinely reachable and necessary (it unwraps code-assist's nested `{"response": ...}` SSE
+# envelope, which VertexPassthroughLoggingHandler does not understand); confirmed by
+# tests/unit/proxy/pass_through_endpoints/test_antigravity_subscription.py::test_code_assist_relays_google_wire_format_and_logs_subscription_usage
+# failing to log usage for the streaming case once the method was removed. Restored the method,
+# its streaming_handler.py dispatch branch, and the test_streaming_handler.py parametrize case,
+# matching upstream's current files exactly.
+EXPECTED_NA_ROWS = 160
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
