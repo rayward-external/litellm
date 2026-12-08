@@ -276,7 +276,10 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # as every other Cargo.lock row. main's other two new rows this merge
 # (test-unit.yml deselect, assert_ci_coverage.py fix) carry real patterns
 # and are pattern-checked, so they don't add to this count.
-EXPECTED_NA_ROWS = 156
+# 2026-12-08 security sweep: +1. New litellm/rust/Cargo.lock row recording
+# the serde_json 1.0.154->1.0.157 bump (RUSTSEC-2026-0649/0650) -- not
+# pattern-checked, same as every other Cargo.lock row.
+EXPECTED_NA_ROWS = 157
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
