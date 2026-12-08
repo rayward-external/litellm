@@ -1514,7 +1514,7 @@ def should_store_prompts_and_responses_in_spend_logs(metadata: Mapping[str, obje
     # Normalize case: handle True/true/TRUE, False/false/FALSE, None/null
     if store_prompts_value is True:
         return True
-    elif isinstance(store_prompts_value, str):
+    elif isinstance(store_prompts_value, str):  # noqa: SIM102  # sync ratchet, see fork-patches.txt
         # Case-insensitive string comparison
         if store_prompts_value.lower() == "true":
             return True

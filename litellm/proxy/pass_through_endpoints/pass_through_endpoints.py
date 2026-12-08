@@ -226,6 +226,12 @@ from litellm.types.utils import (
     Usage,
 )
 
+from .common_utils import (
+    is_cohere_streaming_url,
+    is_fireworks_url,
+    is_openai_compatible_url,
+    is_openai_wire_compatible_route,
+)
 from .llm_provider_handlers.gemini_passthrough_logging_handler import is_code_assist_generation
 from .llm_provider_handlers.tinyfish_passthrough_logging_handler import (
     is_tinyfish_agent_url,
