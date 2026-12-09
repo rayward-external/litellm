@@ -6148,3 +6148,49 @@ class TestFalAIJobSettlement:
             [FAL_MODEL, rows.spend_rows()[0]["model"]]
         )
         assert creators.rows == {}
+
+
+FIREWORKS_STREAM_MODEL: Final = "accounts/fireworks/models/deepseek-v3"
+
+
+def test_streamed_fireworks_passthrough_without_a_declared_provider_is_priced_as_fireworks(
+    local_model_cost_map: None,
+) -> None:
+    prompt_tokens: Final = 20
+    completion_tokens: Final = 5
+    chunk: Final = {
+        "id": "chatcmpl-fireworks-stream",
+        "object": "chat.completion.chunk",
+        "created": 1786374786,
+        "model": FIREWORKS_STREAM_MODEL,
+        "choices": [{"index": 0, "delta": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}],
+        "usage": {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": prompt_tokens + completion_tokens,
+        },
+    }
+    started: Final = datetime.now()
+    result: Final = OpenAIPassthroughLoggingHandler._handle_logging_openai_collected_chunks(
+        litellm_logging_obj=LiteLLMLoggingObj(
+            model=FIREWORKS_STREAM_MODEL,
+            messages=[],
+            stream=True,
+            call_type="pass_through_endpoint",
+            start_time=started,
+            litellm_call_id="5b0f6a52-1d1e-4c39-9a4e-000000000000",
+            function_id="1234",
+        ),
+        passthrough_success_handler_obj=None,
+        url_route="https://api.fireworks.ai/inference/v1/chat/completions",
+        request_body={"model": FIREWORKS_STREAM_MODEL, "messages": [{"role": "user", "content": "hi"}], "stream": True},
+        endpoint_type=None,
+        start_time=started,
+        all_chunks=[f"data: {json.dumps(chunk)}", "data: [DONE]"],
+        end_time=started,
+    )
+
+    rates: Final = litellm.model_cost[f"fireworks_ai/{FIREWORKS_STREAM_MODEL}"]
+    assert result["kwargs"]["response_cost"] == pytest.approx(
+        prompt_tokens * rates["input_cost_per_token"] + completion_tokens * rates["output_cost_per_token"]
+    )

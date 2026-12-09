@@ -1388,9 +1388,7 @@ class OpenAIPassthroughLoggingHandler(BasePassthroughLoggingHandler):
                     "kwargs": {},
                 }
 
-            declared_provider: Final = litellm_logging_obj.model_call_details.get("custom_llm_provider")
-            custom_llm_provider: Final = declared_provider or "openai"
-            router_model_id: Final = pricing_deployment_id(model, declared_provider, url_route)
+            router_model_id: Final = pricing_deployment_id(model, configured_provider, url_route)
             # Calculate cost using LiteLLM's cost calculator
             response_cost: Final = (
                 0.0
