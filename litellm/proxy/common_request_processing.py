@@ -6550,11 +6550,17 @@ class ProxyBaseLLMRequestProcessing:
                     request_data,  # pyright: ignore[reportUnknownArgumentType]  # legacy proxy request dict
                 )
             finally:
-                left_before_provider_output: Final = (
-                    client_disconnected
-                    and (not delivered_chunk or _recorded_no_provider_chunk(response))
-                    and not withheld_provider_output(response)
-                )
+                no_provider_output: Final = (
+                    not delivered_chunk or _recorded_no_provider_chunk(response)
+                ) and not withheld_provider_output(response)
+                left_before_provider_output: Final = client_disconnected and no_provider_output
+                # A reservation is owed back whenever nothing reached the caller, whether that's
+                # because the client left (client_disconnected) or the upstream idle cap gave up
+                # on a hung provider (ended_by_upstream_idle) -- the two are deliberately distinct
+                # causes (see STREAM_ENDED_UPSTREAM_IDLE_METADATA_KEY) and must not collapse into
+                # a single client_disconnected check here, or the idle-cap path keeps a reservation
+                # for a request that delivered nothing.
+                owed_a_refund: Final = (client_disconnected or ended_by_upstream_idle) and no_provider_output
                 await ProxyBaseLLMRequestProcessing.finalize_streaming_generator_cleanup(
                     request=request,
                     request_data=request_data,
@@ -6563,7 +6569,7 @@ class ProxyBaseLLMRequestProcessing:
                     client_disconnected=client_disconnected,
                     user_api_key_dict=user_api_key_dict,
                     proxy_logging_obj=proxy_logging_obj,
-                    release_reservation_if_unbilled=left_before_provider_output,
+                    release_reservation_if_unbilled=owed_a_refund,
                     ended_by_upstream_idle=ended_by_upstream_idle,
                     left_before_provider_output=left_before_provider_output,
                 )
