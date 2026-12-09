@@ -172,3 +172,8 @@ DELETE /team/{team_id}/callback/{callback_name}   # known gap: team callback res
 GET /access_group/{access_group}/budget           # known gap: budget attributes on litellm_access_group
 PUT /access_group/{access_group}/budget           # known gap: budget attributes on litellm_access_group
 DELETE /access_group/{access_group}/budget        # known gap: budget attributes on litellm_access_group
+GET /budget/scope/info                            # known gap: budget scope resource/data source
+GET /budget/scope/list                            # known gap: budget scope resource/data source
+POST /budget/scope/delete                         # known gap: budget scope resource/data source
+POST /budget/scope/new                            # known gap: budget scope resource/data source
+POST /budget/scope/update                         # known gap: budget scope resource/data source

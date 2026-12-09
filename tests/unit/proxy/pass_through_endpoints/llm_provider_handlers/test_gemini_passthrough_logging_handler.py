@@ -24,7 +24,6 @@ from litellm.proxy.pass_through_endpoints.success_handler import (
     PassThroughEndpointLogging,
 )
 from litellm.types.passthrough_endpoints.pass_through_endpoints import (
-    EndpointType,
     PassthroughStandardLoggingPayload,
 )
 

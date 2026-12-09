@@ -260,6 +260,7 @@ from litellm.redis.stores.spend_counters import team_counter, team_window_counte
 from litellm.repositories.access_group_repository import AccessGroupRepository
 from litellm.repositories.budget_limits_repository import BudgetLimitsTransaction, rebase_budget_limits_update
 from litellm.repositories.budget_repository import BudgetRepository
+from litellm.repositories.budget_scope_repository import delete_team_scopes
 from litellm.repositories.chunked_in import delete_many_in, find_many_in, update_many_in
 from litellm.repositories.daily_activity_buckets import api_key_from_bucket
 from litellm.repositories.organization_repository import OrganizationRepository
@@ -5169,11 +5170,15 @@ async def delete_validated_teams(
         llm_router=llm_router,
     )
 
+    async def delete_scopes(tx: "Prisma", _members: tuple[str, ...]) -> None:
+        await delete_team_scopes(tx, tuple(team_ids))
+
     return await delete_validated_team_rows(
         teams=teams,
         prisma_client=prisma_client,
         user_api_key_dict=user_api_key_dict,
         litellm_changed_by=litellm_changed_by,
+        before_commit=delete_scopes,
     )
 
 
@@ -7824,8 +7829,7 @@ _MAX_AGGREGATED_RANGE_DAYS: Final = 400
 
 
 def aggregated_date_range_error(start_date: str | None, end_date: str | None) -> str | None:
-    """The aggregated endpoint has no pagination to bound its work, so malformed
-    dates and ranges wider than the UI ever requests are rejected before querying."""
+    """Reject malformed dates and bound the range used to calculate aggregate totals."""
     date_range: Final = parse_canonical_date_range(start_date, end_date)
     if isinstance(date_range, InvalidDateRange):
         return date_range.reason

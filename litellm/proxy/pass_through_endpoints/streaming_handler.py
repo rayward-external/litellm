@@ -19,6 +19,7 @@ from litellm.litellm_core_utils.core_helpers import (
 from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObj
 from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
 from litellm.llms.anthropic.common_utils import anthropic_error_frame_exception
+from litellm.llms.custom_httpx.stream_close import cut_at_first_output_deadline
 from litellm.proxy._types import PassThroughEndpointLoggingResultValues
 from litellm.proxy.common_utils.sse_keepalive import split_complete_sse_frames
 from litellm.types.llms.openai import ResponsesAPIResponse
@@ -33,6 +34,9 @@ from .background_response_creator import (
 )
 from .llm_provider_handlers.anthropic_passthrough_logging_handler import (
     AnthropicPassthroughLoggingHandler,
+)
+from .llm_provider_handlers.gemini_passthrough_logging_handler import (
+    GeminiPassthroughLoggingHandler,
 )
 from .llm_provider_handlers.openai_agents_turn_billing import (
     agents_turn_start_from_stream,
@@ -146,6 +150,42 @@ class PassThroughStreamingHandler:
             raw_bytes=raw_bytes,
             exception=anthropic_error_frame_exception(error_type, message, status_code, str(litellm_logging_obj.model)),
         )
+
+    @staticmethod
+    async def _log_stream_end(
+        litellm_logging_obj: LiteLLMLoggingObj,
+        endpoint_type: EndpointType,
+        request_body: Mapping[str, object],
+        raw_bytes: tuple[bytes, ...],
+        stream_ended: bool,
+        stream_context: PassThroughStreamContext,
+        success_logging: Callable[[], Coroutine[None, None, None]],
+    ) -> None:
+        superseded_error_event: Final = (
+            None if stream_ended else PassThroughStreamingHandler._error_frame_closed_at(endpoint_type, raw_bytes)
+        )
+        try:
+            if cut_at_first_output_deadline():
+                PassThroughStreamingHandler._record_partial_usage_for_failure(
+                    litellm_logging_obj=litellm_logging_obj,
+                    endpoint_type=endpoint_type,
+                    request_body=dict(request_body),
+                    raw_bytes=raw_bytes,
+                    stream_context=stream_context,
+                )
+                return
+            await PassThroughStreamingHandler._schedule_stream_end_logging(
+                litellm_logging_obj=litellm_logging_obj,
+                endpoint_type=endpoint_type,
+                request_body=request_body,
+                raw_bytes=raw_bytes,
+                error_event=superseded_error_event,
+                success_logging=success_logging,
+            )
+        except Exception as e:
+            verbose_proxy_logger.error("Error scheduling chunk_processor logging: %s", e)
+            return
+        bind_budget_reservation_to_callbacks(litellm_logging_obj.litellm_params)
 
     @staticmethod
     def _record_partial_usage_for_failure(
@@ -330,24 +370,19 @@ class PassThroughStreamingHandler:
             # a success would double-log the same request.
             if not logging_scheduled and raw_bytes and response.status_code < 400:
                 logging_scheduled = True
-                superseded_error_event: Final = (
-                    None
-                    if stream_ended
-                    else PassThroughStreamingHandler._error_frame_closed_at(endpoint_type, raw_bytes)
+                await PassThroughStreamingHandler._log_stream_end(
+                    litellm_logging_obj=litellm_logging_obj,
+                    endpoint_type=endpoint_type,
+                    request_body=resolved_request_body,
+                    raw_bytes=tuple(raw_bytes),
+                    stream_ended=stream_ended,
+                    stream_context=PassThroughStreamContext(
+                        passthrough_success_handler_obj=passthrough_success_handler_obj,
+                        url_route=url_route,
+                        start_time=start_time,
+                    ),
+                    success_logging=_build_logging_coroutine,
                 )
-                try:
-                    await PassThroughStreamingHandler._schedule_stream_end_logging(
-                        litellm_logging_obj=litellm_logging_obj,
-                        endpoint_type=endpoint_type,
-                        request_body=resolved_request_body,
-                        raw_bytes=tuple(raw_bytes),
-                        error_event=superseded_error_event,
-                        success_logging=_build_logging_coroutine,
-                    )
-                except Exception as e:
-                    verbose_proxy_logger.error("Error scheduling chunk_processor logging: %s", e)
-                else:
-                    bind_budget_reservation_to_callbacks(litellm_logging_obj.litellm_params)
             PassThroughStreamingHandler._schedule_background_create_registration(
                 passthrough_success_handler_obj=passthrough_success_handler_obj,
                 endpoint_type=endpoint_type,
@@ -684,13 +719,7 @@ class PassThroughStreamingHandler:
             )
             standard_logging_response_object = anthropic_passthrough_logging_handler_result["result"]
             kwargs = anthropic_passthrough_logging_handler_result["kwargs"]
-        elif endpoint_type in (EndpointType.VERTEX_AI, EndpointType.GEMINI):
-            # Gemini shares the Vertex handler rather than a dedicated one: both
-            # APIs emit the same chunk shape, and the handler itself resolves
-            # provider attribution (gemini vs vertex_ai) and pricing from the
-            # request rather than from endpoint_type. See
-            # test_streamed_gemini_is_costed_by_the_vertex_path and the removal
-            # note atop gemini_passthrough_logging_handler.py.
+        elif endpoint_type == EndpointType.VERTEX_AI:
             vertex_passthrough_logging_handler_result: Final = (
                 VertexPassthroughLoggingHandler.handle_logging_vertex_collected_chunks(
                     litellm_logging_obj=litellm_logging_obj,
@@ -706,6 +735,26 @@ class PassThroughStreamingHandler:
             )
             standard_logging_response_object = vertex_passthrough_logging_handler_result["result"]
             kwargs = vertex_passthrough_logging_handler_result["kwargs"]
+        elif endpoint_type == EndpointType.GEMINI:
+            gemini_passthrough_logging_handler_result: Final = (
+                GeminiPassthroughLoggingHandler._handle_logging_gemini_collected_chunks(  # pyright: ignore[reportPrivateUsage]  # mirrors sibling handler dispatch
+                    litellm_logging_obj=litellm_logging_obj,
+                    passthrough_success_handler_obj=passthrough_success_handler_obj,
+                    url_route=url_route,
+                    request_body=request_body,
+                    endpoint_type=endpoint_type,
+                    start_time=start_time,
+                    all_chunks=all_chunks,
+                    end_time=end_time,
+                    model=model,
+                )
+            )
+            standard_logging_response_object = (  # rebind-ok: branch bind in shared if/elif dispatch
+                gemini_passthrough_logging_handler_result["result"]
+            )
+            kwargs = gemini_passthrough_logging_handler_result[  # rebind-ok: branch bind in shared if/elif dispatch
+                "kwargs"
+            ]
         elif endpoint_type == EndpointType.OPENAI:
             openai_passthrough_logging_handler_result: Final = (
                 OpenAIPassthroughLoggingHandler.handle_logging_openai_collected_chunks(
