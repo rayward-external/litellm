@@ -2,7 +2,7 @@ import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final  # noqa: TID251  # see TYPE_CHECKING fallback below
 from urllib.parse import urlsplit
 
 import httpx
@@ -24,6 +24,7 @@ from litellm.proxy.pass_through_endpoints.llm_provider_handlers.vertex_passthrou
     GeminiSseChunkParser,
     VertexPassthroughLoggingHandler,
 )
+from litellm.types.passthrough_endpoints.pass_through_endpoints import EndpointType
 from litellm.types.utils import (
     Choices,
     ModelResponse,
@@ -34,12 +35,11 @@ _JSON_OBJECT: Final = TypeAdapter(dict[str, object])
 _EMPTY: Final[Mapping[str, object]] = MappingProxyType({})
 
 if TYPE_CHECKING:
-    from litellm.types.passthrough_endpoints.pass_through_endpoints import EndpointType
-
     from ..success_handler import PassThroughEndpointLogging
 else:
+    # success_handler imports GeminiPassthroughLoggingHandler at module level, so importing
+    # its PassThroughEndpointLogging here directly would cycle.
     PassThroughEndpointLogging = Any
-    EndpointType = Any
 
 
 def is_code_assist_generation(url: str) -> bool:

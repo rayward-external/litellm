@@ -2,7 +2,7 @@ import posixpath
 import re
 from collections.abc import Collection, Iterable, Mapping
 from itertools import accumulate, chain
-from typing import Final, cast
+from typing import Final, cast  # noqa: TID251  # narrows request.method to str, see cast-ok in get_request_method
 
 import httpx
 from fastapi import HTTPException, Request, status
