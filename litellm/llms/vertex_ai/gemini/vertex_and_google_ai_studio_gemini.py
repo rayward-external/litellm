@@ -165,6 +165,8 @@ from .long_decode import (
     output_tokens_of,
     parse_body,
     per_hop,
+    post_hop_async,
+    post_hop_sync,
     sum_usage_metadata,
     url_for,
     with_initial_prompt_tokens,
@@ -5578,7 +5580,9 @@ class ModelResponseIterator:
             return None
         await self.aclose()
         try:
-            hop_response: Final = await self._resume.open_hop(hop_request(self._resume.request_body, token))
+            hop_response: Final = await post_hop_async(
+                self._resume.open_hop, hop_request(self._resume.request_body, token)
+            )
         except HOP_FAILURES as e:
             log_failed_hop(e)
             return self._truncated_stream_end(token)
@@ -5592,7 +5596,7 @@ class ModelResponseIterator:
             return None
         self.close()
         try:
-            hop_response: Final = self._resume.open_hop(hop_request(self._resume.request_body, token))
+            hop_response: Final = post_hop_sync(self._resume.open_hop, hop_request(self._resume.request_body, token))
         except HOP_FAILURES as e:
             log_failed_hop(e)
             return self._truncated_stream_end(token)
