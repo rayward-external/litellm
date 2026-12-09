@@ -417,7 +417,7 @@ async def test_a_hung_upstream_that_produced_nothing_refunds_the_budget_reservat
     _use_scaled_idle_cap(monkeypatch, IDLE_CAP_SECONDS)
     refund = AsyncMock(return_value=None)
     monkeypatch.setattr(
-        "litellm.proxy.spend_tracking.budget_reservation.release_budget_reservation_on_cancel",
+        "litellm.proxy.common_request_processing.release_budget_reservation_on_cancel",
         refund,
     )
     upstream = _HungAnthropicStream(chunks_before_hang=0)
@@ -433,7 +433,7 @@ async def test_delivered_output_is_not_refunded_when_the_idle_cap_fires(monkeypa
     _use_scaled_idle_cap(monkeypatch, IDLE_CAP_SECONDS)
     refund = AsyncMock(return_value=None)
     monkeypatch.setattr(
-        "litellm.proxy.spend_tracking.budget_reservation.release_budget_reservation_on_cancel",
+        "litellm.proxy.common_request_processing.release_budget_reservation_on_cancel",
         refund,
     )
     upstream = _HungAnthropicStream(chunks_before_hang=3)
