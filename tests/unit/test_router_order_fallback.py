@@ -521,8 +521,11 @@ async def test_router_order_fallback_ignores_prompt_cache_pin_on_target_order():
         messages=messages,
         tools=None,
     )
-    response = await router.acompletion(model="test-model", messages=messages)
-    assert response._hidden_params["model_id"] == "2"
+    try:
+        response = await router.acompletion(model="test-model", messages=messages)
+        assert response._hidden_params["model_id"] == "2"
+    finally:
+        router.update_settings(optional_pre_call_checks=[])
 
 
 @pytest.mark.asyncio
