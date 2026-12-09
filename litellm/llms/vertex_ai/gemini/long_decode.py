@@ -1,4 +1,6 @@
+import asyncio
 import json
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import accumulate, chain
@@ -9,7 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from litellm._logging import verbose_logger
 from litellm.exceptions import Timeout
-from litellm.litellm_core_utils.env_utils import get_env_int_or_none
+from litellm.litellm_core_utils.env_utils import get_env_float_or_none, get_env_int_or_none
 from litellm.types.llms.vertex_ai import (
     Candidates,
     Citation,
@@ -47,6 +49,13 @@ _CONCATENATED_USAGE_DETAILS: Final = (
 )
 
 HOP_FAILURES: Final = (VertexAIError, httpx.HTTPError, Timeout)
+
+HOP_RETRIES_ENV: Final = "LITELLM_GEMINI_CONTINUATION_HOP_RETRIES"
+HOP_RETRY_BASE_SECONDS_ENV: Final = "LITELLM_GEMINI_CONTINUATION_HOP_RETRY_BASE_SECONDS"
+_DEFAULT_HOP_RETRY_BASE_SECONDS: Final = 5.0
+_MAX_HOP_RETRY_DELAY_SECONDS: Final = 60.0
+_MAX_HOP_RETRIES: Final = 10
+_RETRYABLE_HOP_STATUSES: Final = frozenset({429, 500, 502, 503, 504})
 
 HOP_END_FINISH_REASON: Final = "CONTINUATION"
 CUT_OFF_FINISH_REASONS: Final = frozenset({"MAX_TOKENS", HOP_END_FINISH_REASON})
@@ -358,6 +367,57 @@ def log_failed_hop(error: Exception | str) -> None:
     )
 
 
+def hop_retry_delays() -> tuple[float, ...]:
+    retries: Final = get_env_int_or_none(HOP_RETRIES_ENV)
+    if retries is None or retries <= 0:
+        return ()
+    configured_base: Final = get_env_float_or_none(HOP_RETRY_BASE_SECONDS_ENV)
+    base: Final = (
+        configured_base if configured_base is not None and 0 <= configured_base else _DEFAULT_HOP_RETRY_BASE_SECONDS
+    )
+    return tuple(
+        min(base * (1 << attempt), _MAX_HOP_RETRY_DELAY_SECONDS) for attempt in range(min(retries, _MAX_HOP_RETRIES))
+    )
+
+
+def _hop_failure_status(error: Exception) -> int | None:
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code
+    if isinstance(error, VertexAIError):
+        return error.status_code
+    return None
+
+
+def _log_hop_retry(error: Exception, delay: float) -> None:
+    verbose_logger.warning(
+        "Gemini long decode: a continuation hop was refused, sending it again in %.1fs: %s", delay, error
+    )
+
+
+async def post_hop_async(post: AsyncHopPost, body: RequestBody) -> httpx.Response:
+    for delay in hop_retry_delays():
+        try:
+            return await post(body)
+        except HOP_FAILURES as e:
+            if _hop_failure_status(e) not in _RETRYABLE_HOP_STATUSES:
+                raise
+            _log_hop_retry(e, delay)
+        await asyncio.sleep(delay)
+    return await post(body)
+
+
+def post_hop_sync(post: SyncHopPost, body: RequestBody) -> httpx.Response:
+    for delay in hop_retry_delays():
+        try:
+            return post(body)
+        except HOP_FAILURES as e:
+            if _hop_failure_status(e) not in _RETRYABLE_HOP_STATUSES:
+                raise
+            _log_hop_retry(e, delay)
+        time.sleep(delay)
+    return post(body)
+
+
 def _unary_next_hop_token(hops: LongDecodeHops, output_cap: int | None) -> str | None:
     last: Final = hops[-1]
     return next_hop_token(
@@ -377,7 +437,7 @@ async def collect_hops_async(
     hops: LongDecodeHops = (first,)  # rebind-ok: grows by one hop per loop pass, CI bans the recursive form
     while (token := _unary_next_hop_token(hops, output_cap)) is not None:
         try:
-            body = parse_body(await post(hop_request(request_body, token)))
+            body = parse_body(await post_hop_async(post, hop_request(request_body, token)))
         except HOP_FAILURES as e:
             log_failed_hop(e)
             return hops
@@ -394,7 +454,7 @@ def collect_hops_sync(
     hops: LongDecodeHops = (first,)  # rebind-ok: grows by one hop per loop pass, CI bans the recursive form
     while (token := _unary_next_hop_token(hops, output_cap)) is not None:
         try:
-            body = parse_body(post(hop_request(request_body, token)))
+            body = parse_body(post_hop_sync(post, hop_request(request_body, token)))
         except HOP_FAILURES as e:
             log_failed_hop(e)
             return hops
