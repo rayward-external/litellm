@@ -4845,6 +4845,7 @@ class _Driver:
         self._first_base_attempt_error = None
         self._hop_first.clear()
         self._attempt_errors.clear()
+        self._credit_attempt_errors.clear()
         self._raises_stream_origin = False
         self._level_picks.clear()
         self._order_hops.clear()
@@ -6227,63 +6228,35 @@ class _Driver:
         """The request carries messages or an input, which region routing reads."""
         return self._request.get("messages") is not None or self._request.get("input") is not None
 
-    def _ending(self, step: Mapping[str, object]) -> tuple[BaseException, bool]:
-        """The error the walk ends on, and whether it is the base level's own (which the outcome
-        message is appended to) rather than the failed pick's."""
-        if self._ending_error is not None:
-            return self._ending_error, False
-        primary: Final = self._error_the_client_gets()
-        if primary is not None:
-            return primary, True
-        return self._core._failure_error(  # pyright: ignore[reportPrivateUsage]  # see above
-            step,
-            str(self._request.get("model")),
-            self._last_error,
-            request=self._request,
-            has_input=self._has_input(),
-            tags=not self._sync,
-        ), False
-
-    def _explained(self, error: BaseException, primary: bool) -> BaseException:
-        if (
-            primary
-            and self._base_level == 0
-            and (self._explains_failure or (not self._fallback_ran and self._is_create_that_may_already_exist(error)))
-            and self._core._host.dynamic().expose_router_debug_in_errors  # pyright: ignore[reportPrivateUsage]  # see above
-            and hasattr(error, "message")
-        ):
-            error.message += self._explanation(error, str(self._request.get("model")))  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # checked above  # rebind-ok: the router appends to the error it raises
-        return error
-
     def failed(self, step: Mapping[str, object]) -> BaseException:
         """The error a sync walk raises; the spent-credential check reads the cooldowns with sync calls."""
         try:
-            error, primary = self._ending(step)
-            cooling: Final = self._cooling_in_walk(error)
-            if cooling:
-                active: Final = self._core._cooldowns.get_active_cooldowns(cooling, None)  # pyright: ignore[reportPrivateUsage]  # the driver serves its own core
-                if (over := self._over_spent_credit(active)) is not None:
-                    self._walk.log_client_seen(over)
-                    return over
-            failure: Final = self._explained(error, primary)
-            self._walk.log_client_seen(failure)
-            return failure
+            failure: Final = self._failure(step)
+            cooling: Final = self._cooling_in_walk(failure)
+            over: Final = (
+                self._over_spent_credit(self._core._cooldowns.get_active_cooldowns(cooling, None))  # pyright: ignore[reportPrivateUsage]  # the driver serves its own core
+                if cooling
+                else None
+            )
+            raised: Final = failure if over is None else over
+            self._walk.log_client_seen(raised)
+            return raised
         finally:
             self.clear_errors()
 
     async def afailed(self, step: Mapping[str, object]) -> BaseException:
         """``failed`` for an async walk: the cooldowns are read with the store's async calls."""
         try:
-            error, primary = self._ending(step)
-            cooling: Final = self._cooling_in_walk(error)
-            if cooling:
-                active: Final = await self._core._cooldowns.async_get_active_cooldowns(cooling, None)  # pyright: ignore[reportPrivateUsage]  # the driver serves its own core
-                if (over := self._over_spent_credit(active)) is not None:
-                    self._walk.log_client_seen(over)
-                    return over
-            failure: Final = self._explained(error, primary)
-            self._walk.log_client_seen(failure)
-            return failure
+            failure: Final = self._failure(step)
+            cooling: Final = self._cooling_in_walk(failure)
+            over: Final = (
+                self._over_spent_credit(await self._core._cooldowns.async_get_active_cooldowns(cooling, None))  # pyright: ignore[reportPrivateUsage]  # the driver serves its own core
+                if cooling
+                else None
+            )
+            raised: Final = failure if over is None else over
+            self._walk.log_client_seen(raised)
+            return raised
         finally:
             self.clear_errors()
 
