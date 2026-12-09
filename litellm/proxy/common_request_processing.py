@@ -6265,6 +6265,7 @@ class ProxyBaseLLMRequestProcessing:
         proxy_logging_obj: ProxyLogging | None = None,
         *,
         release_reservation_if_unbilled: bool = False,
+        ended_by_upstream_idle: bool = False,
         left_before_provider_output: bool = False,
     ) -> None:
         with anyio.CancelScope(shield=True):
@@ -6563,6 +6564,7 @@ class ProxyBaseLLMRequestProcessing:
                     user_api_key_dict=user_api_key_dict,
                     proxy_logging_obj=proxy_logging_obj,
                     release_reservation_if_unbilled=left_before_provider_output,
+                    ended_by_upstream_idle=ended_by_upstream_idle,
                     left_before_provider_output=left_before_provider_output,
                 )
 
