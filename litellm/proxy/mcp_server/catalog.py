@@ -1297,7 +1297,7 @@ async def list_gateway_catalog(
                 if cursor is not None:
                     raise MCPError(
                         code=INVALID_PARAMS, message="Upstream continuation failed; start a fresh listing"
-                    ) from fetch_error
+                    ) from error
                 return combine_optional_catalog(
                     request,
                     (),

@@ -67,6 +67,7 @@ from litellm.constants import (
     PROVIDER_REQUEST_ID_HEADERS,
     REALTIME_METERED_USAGE_KEY,
     REDACTED_BY_LITELLM,
+    STREAM_ENDED_UPSTREAM_IDLE_METADATA_KEY,
     UNMANAGED_BATCH_COST_ALREADY_RECORDED_METADATA_KEY,
 )
 from litellm.cost.entry import get_response_cost_from_hidden_params

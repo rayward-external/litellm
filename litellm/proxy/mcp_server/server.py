@@ -3132,7 +3132,7 @@ if MCP_AVAILABLE:
                 mcp_server_auth_headers=mcp_server_auth_headers,
                 raw_headers=raw_headers,
             )
-            connection_auth: Final = set_auth_context(
+            set_auth_context(
                 user_api_key_auth=user_api_key_auth,
                 mcp_auth_header=mcp_auth_header,
                 mcp_servers=mcp_servers,
@@ -3169,21 +3169,17 @@ if MCP_AVAILABLE:
                 sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
                 server.lifespan(server) as lifespan_state,
             ):
-                async with (
-                    sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
-                    server.lifespan(server),
-                ):
-                    request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
-                    try:
-                        await serve_loop(
-                            server,
-                            read_stream,
-                            write_stream,
-                            lifespan_state=connection_auth,
-                            init_options=server.create_initialization_options(),
-                        )
-                    finally:
-                        legacy_subscription_request.reset(request_token)
+                request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
+                try:
+                    await serve_loop(
+                        server,
+                        read_stream,
+                        write_stream,
+                        lifespan_state=lifespan_state,
+                        init_options=server.create_initialization_options(),
+                    )
+                finally:
+                    legacy_subscription_request.reset(request_token)
 
         except MCPUpstreamAuthError as e:
             # Upstream delegated auth returned 401; surface it to the client so
