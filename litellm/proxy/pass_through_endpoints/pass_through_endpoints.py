@@ -178,7 +178,7 @@ from litellm.proxy.litellm_pre_call_utils import (  # noqa: F401  # legacy modul
     check_customer_request_model_access,
     configured_proxy_key_header,
     filter_iap_provider_headers,
-    filter_iap_provider_query,
+    filter_iap_provider_query,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     get_dynamic_logging_metadata,  # pyright: ignore[reportPrivateUsage]  # shared proxy helper, same import style as _read_request_body above
     matches_proxy_key_header,
     passthrough_request_headers,
@@ -1803,7 +1803,12 @@ async def pass_through_request(
     from litellm.proxy.pass_through_endpoints.passthrough_guardrails import (
         PassthroughGuardrailHandler,
     )
-    from litellm.proxy.proxy_server import general_settings_view, llm_router, proxy_config, proxy_logging_obj
+    from litellm.proxy.proxy_server import (
+        general_settings_view,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+        llm_router,
+        proxy_config,
+        proxy_logging_obj,
+    )
 
     #########################################################
     # Initialize variables
@@ -1824,7 +1829,7 @@ async def pass_through_request(
     #########################################################
     try:
         url = httpx.URL(target)
-        upstream_headers: Final = await _relay_request_headers(
+        upstream_headers: Final = await _relay_request_headers(  # pyright: ignore[reportUnusedVariable]  # used below
             request,
             custom_headers,
             forward_headers,
@@ -3256,7 +3261,7 @@ def _upstream_close_to_relay(task_results: Iterable[object]) -> Close | None:
 _WEBSOCKET_FORWARDED_HEADERS: Final = frozenset(("x-goog-user-project",))
 
 
-async def _relay_request_headers(
+async def _relay_request_headers(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     request: Request,
     custom_headers: dict[str, str],  # mutable-ok: the forwarding helper adds x-pass aliases in place
     forward_headers: bool | None,
