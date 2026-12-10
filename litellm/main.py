@@ -6731,7 +6731,7 @@ def completion(
                 **mapping_special_params,
             )
 
-        validated_model_info: Final = (
+        validated_model_info: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             _MODEL_INFO_ADAPTER.validate_python(model_info) if isinstance(model_info, Mapping) else None
         )
         optional_params = optional_params_for_model_info(validated_model_info, reasoning_drop_warnings)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
@@ -6756,7 +6756,7 @@ def completion(
         )
         streams: Final = stream is True  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
-        def timeout_for_optional_params(
+        def timeout_for_optional_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
             attempt_params: Mapping[str, object], *, transport: bool = False
         ) -> float | httpx.Timeout:
             if not streams:
@@ -7028,7 +7028,7 @@ def completion(
             reasoning_drop_warnings.log_unless_effort_sent(
                 responses_api_bridge.transformation_handler.sent_reasoning_effort(bridge_optional_params)
             )
-            bridged: Final = responses_api_bridge.completion(
+            bridged: Final = responses_api_bridge.completion(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model=model,
                 messages=messages,
                 headers=headers,
