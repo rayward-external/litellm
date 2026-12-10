@@ -6456,6 +6456,8 @@ class ProxyBaseLLMRequestProcessing:
         stream_logging_obj: Final[object] = request_data.get("litellm_logging_obj")  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]  # legacy request data is narrowed to Logging below
         provider_stream: Final = _ProviderChunkTap(
             cast(AsyncIterable[object], response)  # cast-ok: the generator's response parameter is untyped
+            if upstream_stream_monitor is None
+            else _UpstreamActivityStamper(response, upstream_stream_monitor)
         )
         guarded_stream: Final[AsyncGenerator[object, None]] = proxy_logging_obj.async_post_call_streaming_iterator_hook(
             user_api_key_dict=user_api_key_dict,
