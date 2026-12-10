@@ -6596,14 +6596,18 @@ class ProxyBaseLLMRequestProcessing:
                     and timing_sink is not None
                     and timing_sink.call_type in _ANTHROPIC_MESSAGES_CALL_TYPES
                 )
-                left_before_provider_output: Final = (
-                    client_disconnected
-                    and (
-                        not (delivered_chunk or provider_answered_messages_stream)
-                        or _recorded_no_provider_chunk(response)
-                    )
-                    and not withheld_provider_output(response)
-                )
+                no_provider_output: Final = (
+                    not (delivered_chunk or provider_answered_messages_stream)
+                    or _recorded_no_provider_chunk(response)
+                ) and not withheld_provider_output(response)
+                left_before_provider_output: Final = client_disconnected and no_provider_output
+                # A reservation is owed back whenever nothing reached the caller, whether that's
+                # because the client left (client_disconnected) or the upstream idle cap gave up
+                # on a hung provider (ended_by_upstream_idle) -- the two are deliberately distinct
+                # causes (see STREAM_ENDED_UPSTREAM_IDLE_METADATA_KEY) and must not collapse into
+                # a single client_disconnected check here, or the idle-cap path keeps a reservation
+                # for a request that delivered nothing.
+                owed_a_refund: Final = (client_disconnected or ended_by_upstream_idle) and no_provider_output
                 await ProxyBaseLLMRequestProcessing.finalize_streaming_generator_cleanup(
                     request=request,
                     request_data=request_data,

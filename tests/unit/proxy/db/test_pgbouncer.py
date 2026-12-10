@@ -2,6 +2,8 @@ import ast
 import base64
 import configparser
 import errno
+import hashlib
+import hmac
 import json
 import logging
 import os

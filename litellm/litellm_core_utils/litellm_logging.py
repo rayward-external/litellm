@@ -68,6 +68,7 @@ from litellm.constants import (
     REALTIME_METERED_USAGE_KEY,
     REDACTED_BY_LITELLM,
     REDACTED_HEADER_VALUE,
+    STREAM_ENDED_UPSTREAM_IDLE_METADATA_KEY,
 )
 from litellm.cost.entry import get_response_cost_from_hidden_params
 from litellm.cost.realtime.calculator import (
