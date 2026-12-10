@@ -518,6 +518,7 @@ jobs:
               tests/unit/a2a_protocol
               tests/unit/anthropic_interface
               tests/unit/batches
+              tests/batches_tests
               tests/unit/chat
               tests/unit/chat_completions
               tests/unit/completion_extras

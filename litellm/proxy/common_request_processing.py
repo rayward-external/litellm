@@ -6597,8 +6597,7 @@ class ProxyBaseLLMRequestProcessing:
                     and timing_sink.call_type in _ANTHROPIC_MESSAGES_CALL_TYPES
                 )
                 no_provider_output: Final = (
-                    not (delivered_chunk or provider_answered_messages_stream)
-                    or _recorded_no_provider_chunk(response)
+                    not (delivered_chunk or provider_answered_messages_stream) or _recorded_no_provider_chunk(response)
                 ) and not withheld_provider_output(response)
                 left_before_provider_output: Final = client_disconnected and no_provider_output
                 # A reservation is owed back whenever nothing reached the caller, whether that's
