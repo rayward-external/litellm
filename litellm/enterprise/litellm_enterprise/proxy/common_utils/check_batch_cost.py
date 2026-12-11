@@ -32,6 +32,7 @@ from litellm.constants import (
     BATCH_LINE_ITEMS_MAX_PART_BYTES,
     MANAGED_OBJECT_STALENESS_CUTOFF_DAYS,
     MAX_OBJECTS_PER_POLL_CYCLE,
+    UNPOLLED_BATCH_STATUSES,
 )
 from litellm.repositories.table_repositories import ManagedObjectRepository
 from litellm.repositories.verification_token_repository import VerificationTokenRepository
@@ -77,28 +78,6 @@ TERMINAL_MANAGED_OBJECT_STATUSES: Final[Tuple[str, ...]] = (
     *PROVIDER_TERMINAL_BATCH_STATUSES,
     "stale_expired",
 )
-
-UNPOLLED_BATCH_STATUSES: Final[Tuple[str, ...]] = ("failed", "expired", "cancelled", "stale_expired")
-
-# Row-local dedup marker set the moment spend side effects have run. The
-# SpendLogs request_id lookup is the primary dedup, but it is inert when the
-# operator sets disable_spend_logs — the counters (key/user/team/daily spend)
-# still increment, so without a marker on the billing row itself a worker
-# dying between spend emission and finalization would re-bill them after
-# claim reclamation (codex P1 round 5).
-SPEND_RECORDED_MARKER_KEY = "batch_cost_spend_recorded"
-
-
-class _ClaimLost:
-    """Distinguishes 'another worker won this row' from _track_completed_batch_cost's
-    other no-cost outcomes, which are unclaimed and must be handled differently: an
-    unroutable row (None) is left for a config fix, whereas a lost claim means the
-    winner is already billing and finalizing it."""
-
-    __slots__ = ()
-
-
-CLAIM_LOST: Final = _ClaimLost()
 
 
 class _ReadableFileContent(Protocol):
@@ -1554,7 +1533,7 @@ class CheckBatchCost:
                         **self._polled_unified_ids(),
                         "file_purpose": "batch",
                         "batch_processed": False,
-                        "status": {"not_in": list(UNPOLLED_BATCH_STATUSES)},
+                        "status": {"not_in": list(UNPOLLED_BATCH_STATUSES)},  # bounded-ok: four fixed statuses
                     },
                 )
                 self.batch_processed_support_confirmed = True
