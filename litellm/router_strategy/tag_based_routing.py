@@ -22,6 +22,7 @@ from litellm.constants import (
     BAGGAGE_MAPPED_TAGS_METADATA_KEY,
     CONSUMED_REQUEST_TAGS_METADATA_KEY,
     ROUTING_REQUEST_TAGS_METADATA_KEY,
+    SYSTEM_TAG_PREFIXES,
 )
 from litellm.litellm_core_utils.core_helpers import as_str_mapping, get_metadata_variable_name_from_kwargs
 from litellm.router_deprecated import renamed_router_param
@@ -669,6 +670,12 @@ def without_baggage_mapped_tags(
     return tuple(tag for tag in request_tags if tag not in stamp.tags or tag in asked_for_tags) or None
 
 
+def _without_system_tags(request_tags: Sequence[str] | None) -> Sequence[str] | None:
+    if request_tags is None or not any(tag.startswith(SYSTEM_TAG_PREFIXES) for tag in request_tags):
+        return request_tags
+    return [tag for tag in request_tags if not tag.startswith(SYSTEM_TAG_PREFIXES)] or None
+
+
 def baggage_stamp_for_serving_deployment(metadata: object, deployment_tags: object) -> BaggageMappedTagsStamp | None:
     typed_metadata: Final = as_str_mapping(metadata)
     if typed_metadata is None:
@@ -765,11 +772,13 @@ async def get_deployments_for_tag(
         # _resolve_request_tags) -- and must never spill to the ``default`` pool:
         # an empty tag match fails loud rather than being served by a
         # ``default``-tagged deployment.
-        request_tags: Final = without_baggage_mapped_tags(
-            _resolve_request_tags(metadata)
-            if pinned_provider is not None
-            else _request_tags_after_router_consumption(metadata, model),
-            metadata,
+        request_tags: Final = _without_system_tags(
+            without_baggage_mapped_tags(
+                _resolve_request_tags(metadata)
+                if pinned_provider is not None
+                else _request_tags_after_router_consumption(metadata, model),
+                metadata,
+            )
         )
         disable_default_fallback: Final = pinned_provider is not None
         match_any: Final = ctx.settings().tag_filtering_match_any
@@ -997,6 +1006,8 @@ def _request_metadata(request_kwargs: Mapping[str, object]) -> object:
 
 def get_routing_tags_from_request_kwargs(request_kwargs: Mapping[str, object]) -> Sequence[str]:
     return (
-        without_baggage_mapped_tags(get_tags_from_request_kwargs(request_kwargs), _request_metadata(request_kwargs))
+        _without_system_tags(
+            without_baggage_mapped_tags(get_tags_from_request_kwargs(request_kwargs), _request_metadata(request_kwargs))
+        )
         or ()
     )
