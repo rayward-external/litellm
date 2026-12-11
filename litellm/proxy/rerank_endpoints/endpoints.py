@@ -17,6 +17,7 @@ from litellm.proxy.common_request_processing import (
     log_llm_api_exception,
     resolve_litellm_call_id,
 )
+from litellm.proxy.common_utils.custom_openapi_spec import inline_request_body
 from litellm.proxy.common_utils.meteorjson_response import MeteorJSONResponse
 from litellm.proxy.common_utils.openai_error_payload import (
     error_status_code,

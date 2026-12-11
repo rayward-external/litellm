@@ -12,6 +12,7 @@ from pydantic import JsonValue, TypeAdapter
 
 import litellm
 from litellm._logging import verbose_logger
+from litellm.constants import STREAM_SSE_DONE_STRING
 from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObj
 from litellm.litellm_core_utils.thread_pool_executor import executor
 from litellm.llms.custom_httpx.sse_lines import aiter_sse_lines, iter_sse_lines
@@ -245,6 +246,13 @@ class AsyncGoogleGenAIGenerateContentStreamingIterator(BaseGoogleGenAIGenerateCo
         except StopAsyncIteration:
             await self._handle_async_streaming_logging()
             raise StopAsyncIteration
+        if self._is_terminal_sse_chunk(chunk):
+            await self._handle_async_streaming_logging()
+            raise StopAsyncIteration
+        if self.litellm_logging_obj is not None and self.litellm_logging_obj.completion_start_time is None:
+            self.litellm_logging_obj.update_completion_start_time(completion_start_time=datetime.now())
+        self.collected_chunks.append(chunk)
+        return chunk
 
 
 @runtime_checkable

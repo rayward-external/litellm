@@ -767,8 +767,18 @@ async def get_deployments_for_tag(
     verbose_logger.debug("request metadata: %s", request_kwargs.get(metadata_variable_name))
     if metadata_variable_name in request_kwargs:
         metadata: Final = request_kwargs[metadata_variable_name]
+        # A hard provider pin derives the routing tag set SOLELY from the pin --
+        # ignoring tags/inherited_tags/router-consumption entirely (see
+        # _resolve_request_tags) -- and must never spill to the ``default`` pool:
+        # an empty tag match fails loud rather than being served by a
+        # ``default``-tagged deployment.
         request_tags: Final = _without_system_tags(
-            without_baggage_mapped_tags(_request_tags_after_router_consumption(metadata, model), metadata)
+            without_baggage_mapped_tags(
+                _resolve_request_tags(metadata)
+                if pinned_provider is not None
+                else _request_tags_after_router_consumption(metadata, model),
+                metadata,
+            )
         )
         disable_default_fallback: Final = pinned_provider is not None
         match_any: Final = ctx.settings().tag_filtering_match_any
