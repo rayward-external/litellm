@@ -307,9 +307,11 @@ REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 STAGE_TO_ARG = {
     "builder-os-standard": "LITELLM_BUILD_IMAGE",
     "builder-os-fips": "LITELLM_FIPS_BUILD_IMAGE",
+    "fips-scan": "LITELLM_FIPS_BUILD_IMAGE",
     "liteadmin-builder": "LITELLM_BUILD_IMAGE",
     "pgbouncer-os-standard": "LITELLM_BUILD_IMAGE",
     "pgbouncer-os-fips": "LITELLM_FIPS_BUILD_IMAGE",
+    "prisma-openssl-builder": "LITELLM_BUILD_IMAGE",
     "rust-native": "LITELLM_BUILD_IMAGE",
     "runtime-os-standard": "LITELLM_RUNTIME_IMAGE",
     "runtime-os-fips": "LITELLM_FIPS_RUNTIME_IMAGE",
@@ -351,6 +353,8 @@ EXPECTED_LITERAL_PIN_STAGES = {
         "liteadmin-builder",
         "pgbouncer-os-standard",
         "pgbouncer-os-fips",
+        "prisma-openssl-builder",
+        "fips-scan",
     ),
 }
 
