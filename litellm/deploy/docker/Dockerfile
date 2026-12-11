@@ -23,7 +23,7 @@ ARG PGBOUNCER_SHA256=afd25dd61ee6775d37b40629b87ce08736b3e6955f3057bb212e410fbf2
 
 FROM ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a AS uvbin
 
-FROM $LITELLM_BUILD_IMAGE AS prisma-openssl-builder
+FROM cgr.dev/chainguard/wolfi-base@sha256:2e22ccbdda930c47e6b315a6a41a7480c595fc0a0ddfadda0fad58b1edb86e54 AS prisma-openssl-builder
 ARG OPENSSL_VERSION=3.5.10
 ARG OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 USER root
@@ -338,7 +338,7 @@ RUN nginx -t
 
 FROM runtime-app AS runtime-standard
 
-FROM $LITELLM_FIPS_BUILD_IMAGE AS fips-scan
+FROM cgr.dev/berri.ai/chainguard-base-fips@sha256:4f23c1a31be6a0778c4851c54474c7630b2feda7d113c7b1b5e7b1def8c89b04 AS fips-scan
 RUN echo "FLAVOR=fips needs --build-context fips-scan=litellm/deploy/docker" >&2 && exit 1
 
 FROM runtime-app AS fips-check
