@@ -218,3 +218,23 @@ reason = "litellm-rust/Cargo.lock's pin-utils 0.1.1 is flagged unmaintained (inf
 id = "RUSTSEC-2026-0440"
 ignoreUntil = 2027-02-01
 reason = "litellm-rust/Cargo.lock's astral-tokio-tar 0.6.4 is flagged unmaintained (informational notice, no CVE, no patched version listed in the advisory). Pulled in only transitively via testcontainers (litellm-rust's test harness for spinning up containers in integration tests), never a runtime dependency; no fixed release or maintained successor exists yet. Remove once testcontainers drops astral-tokio-tar or a maintained fork/successor ships"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+ignoreUntil = 2027-03-01
+reason = "orjson 3.13.0 has no fixed release. Since the 2026-12-11 upstream sync (upstream c173d843) the proxy serializes with meteorjson, and orjson is reached only through the ci dependency group (langchain, langgraph, langchain-openai and lunary pull it via langsmith and langgraph-sdk). The proxy image's uv sync (--no-default-groups with the proxy, proxy-runtime, extra_proxy, semantic-router, saml and bedrock-realtime extras and the admin-mcp group) resolves meteorjson 3.13.0 and no orjson, so the shipped artifact does not install it. Remove once those test dependencies drop orjson or a fixed orjson ships"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+ignoreUntil = 2027-03-01
+reason = "orjson 3.13.0 has no fixed release. Since the 2026-12-11 upstream sync (upstream c173d843) the proxy serializes with meteorjson, and orjson is reached only through the ci dependency group (langchain, langgraph, langchain-openai and lunary pull it via langsmith and langgraph-sdk). The proxy image's uv sync (--no-default-groups with the proxy, proxy-runtime, extra_proxy, semantic-router, saml and bedrock-realtime extras and the admin-mcp group) resolves meteorjson 3.13.0 and no orjson, so the shipped artifact does not install it. Remove once those test dependencies drop orjson or a fixed orjson ships"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+ignoreUntil = 2027-03-01
+reason = "orjson 3.13.0 has no fixed release. Since the 2026-12-11 upstream sync (upstream c173d843) the proxy serializes with meteorjson, and orjson is reached only through the ci dependency group (langchain, langgraph, langchain-openai and lunary pull it via langsmith and langgraph-sdk). The proxy image's uv sync (--no-default-groups with the proxy, proxy-runtime, extra_proxy, semantic-router, saml and bedrock-realtime extras and the admin-mcp group) resolves meteorjson 3.13.0 and no orjson, so the shipped artifact does not install it. Remove once those test dependencies drop orjson or a fixed orjson ships"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+ignoreUntil = 2027-03-01
+reason = "orjson 3.13.0 has no fixed release. Since the 2026-12-11 upstream sync (upstream c173d843) the proxy serializes with meteorjson, and orjson is reached only through the ci dependency group (langchain, langgraph, langchain-openai and lunary pull it via langsmith and langgraph-sdk). The proxy image's uv sync (--no-default-groups with the proxy, proxy-runtime, extra_proxy, semantic-router, saml and bedrock-realtime extras and the admin-mcp group) resolves meteorjson 3.13.0 and no orjson, so the shipped artifact does not install it. Remove once those test dependencies drop orjson or a fixed orjson ships"
