@@ -451,30 +451,26 @@ mod tests {
             run(&format!("ALTER TABLE {table} ADD COLUMN extra int"))
                 .execute(&mut admin)
                 .await?;
-            // sqlx >=0.9.1 (launchbadge/sqlx#4375) transparently invalidates and
-            // retries a stale cached plan outside a transaction, so a plain
-            // fetch_all no longer surfaces the error here. It still returns the
-            // error untouched inside a transaction (no safe way to retry
-            // mid-transaction), which is the path our own recycle-after-error
-            // logic exists for, so reproduce the staleness there instead.
-            let mut tx = pools.writer().begin().await?;
+            let before = backend_pid(&pools).await?;
+            let mut transaction = pools.writer().begin().await?;
             let stale = Error::from(
                 run(&select)
-                    .fetch_all(&mut *tx)
+                    .fetch_all(&mut *transaction)
                     .await
                     .expect_err("the cached plan must be stale"),
             );
-            tx.rollback().await?;
+            drop(transaction);
             let recycled = pools.recycle_after(&stale);
+            let replaced = backend_pid(&pools).await? != before;
             run(&select).fetch_all(pools.writer()).await?;
-            Ok::<_, Box<dyn StdError>>((stale.kind(), recycled))
+            Ok::<_, Box<dyn StdError>>((stale.kind(), recycled, replaced))
         }
         .await;
         run(&format!("DROP TABLE {table}"))
             .execute(&mut admin)
             .await?;
 
-        assert_eq!(outcome?, (ErrorKind::StalePlan, true));
+        assert_eq!(outcome?, (ErrorKind::StalePlan, true, true));
         Ok(())
     }
 
