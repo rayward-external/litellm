@@ -197,6 +197,8 @@ class GoogleGenAIGenerateContentStreamingIterator(BaseGoogleGenAIGenerateContent
     def __next__(self) -> bytes:
         with self.sync_stream_cleanup.close_on_iteration_end(self.close):
             chunk: Final = _next_google_genai_sse_chunk(self.stream_iterator)
+            if self._is_terminal_sse_chunk(chunk):
+                raise StopIteration
             self.collected_chunks.append(chunk)
             return chunk
 
