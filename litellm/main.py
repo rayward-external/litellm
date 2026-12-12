@@ -21,10 +21,14 @@ import sys
 import time
 import traceback
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
-from concurrent import futures
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent import futures  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+from concurrent.futures import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    FIRST_COMPLETED,
+    ThreadPoolExecutor,
+    wait,
+)
 from contextlib import suppress
-from copy import deepcopy
+from copy import deepcopy  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 from dataclasses import dataclass, replace
 from functools import partial
 from types import MappingProxyType
@@ -38,7 +42,7 @@ if TYPE_CHECKING:
     from aiohttp import ClientSession
 
 import anyio
-import dotenv
+import dotenv  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 import httpx
 import openai
 from openai import AsyncStream, Stream
