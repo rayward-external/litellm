@@ -455,6 +455,22 @@ class GoogleGenAIStreamWrapper(AdapterCompletionStreamWrapper):
     async def aclose(self) -> None:
         await aclose_if_supported(attribute_or_none(self, "completion_stream"))
 
+    @staticmethod
+    def _is_terminal_sse_chunk(chunk: Any) -> bool:
+        if isinstance(chunk, bytes):
+            try:
+                chunk = chunk.decode("utf-8")
+            except UnicodeDecodeError:
+                return False
+        if not isinstance(chunk, str):
+            return False
+
+        payload = chunk.strip()
+        if payload.startswith("data:"):
+            payload = payload[5:].strip()
+
+        return payload == STREAM_SSE_DONE_STRING
+
     def __next__(self):
         try:
             if not hasattr(self.completion_stream, "__iter__"):
