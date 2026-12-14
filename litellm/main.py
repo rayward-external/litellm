@@ -1275,8 +1275,6 @@ class _AsyncTextCompletionStream:
             active_iterator: Final = self._iterator
             assert active_iterator is not None
             line: Final[object] = await anext(active_iterator)
-            print_verbose(f"line in async streaming: {line}")
-            return line
         except StopAsyncIteration:
             with suppress(Exception):
                 await self.aclose()
@@ -1304,6 +1302,9 @@ class _AsyncTextCompletionStream:
             with anyio.CancelScope(shield=True), suppress(BaseException):
                 await self.aclose()
             raise
+        else:
+            print_verbose(f"line in async streaming: {line}")
+            return line
 
     @staticmethod
     async def _close_target(target: object) -> None:

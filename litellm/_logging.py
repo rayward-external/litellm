@@ -103,6 +103,7 @@ _redact_string = redact_string
 
 _REDACTED_RECORDS: Final[weakref.WeakValueDictionary[int, logging.LogRecord]] = weakref.WeakValueDictionary()
 _CALLER_ERROR_RECORD_ATTR: Final = "litellm_caller_error"
+_COLOR_MESSAGE_ATTR: Final = "color_message"
 CALLER_ERROR_LOG_EXTRA: Final = MappingProxyType({_CALLER_ERROR_RECORD_ATTR: True})
 _DECODED_LOG_PAYLOAD: Final = TypeAdapter(object)
 _UNREDACTED_SCALAR_TYPES: Final = (bool, int, float, type(None))
@@ -585,8 +586,8 @@ def _process_record(record: logging.LogRecord, *, base64_limit: int, text_limit:
     raw_color_changed: Final = (
         raw_color is not None and processed_leaves[len(extra_leaves) + int(raw_template is not None)] != raw_color
     )
-    if raw_color_changed and getattr(record, "color_message", None) == substituted_color:
-        setattr(record, "color_message", "REDACTED")
+    if raw_color_changed and getattr(record, _COLOR_MESSAGE_ATTR, None) == substituted_color:
+        setattr(record, _COLOR_MESSAGE_ATTR, "REDACTED")
     _REDACTED_RECORDS[id(record)] = record
     return True
 
