@@ -1671,7 +1671,8 @@
           "summary": "List Access Groups",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/access_group/new": {
@@ -1718,7 +1719,8 @@
           "summary": "Create Model Group",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/access_group/{access_group}/budget": {
@@ -1766,7 +1768,8 @@
           "summary": "Delete Access Group Budget",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         },
         "get": {
           "description": "Get the shared budget of an access group, and the spend drawn against it.\n\nExample:\n```bash\ncurl -X GET 'http://localhost:4000/access_group/production-models/budget' \\\n  -H \"Authorization: Bearer $LITELLM_MASTER_KEY\"\n```\n\nParameters:\n- access_group: str - The access group name (URL path parameter)\n\nReturns:\n- AccessGroupBudgetResponse; budget is null when the group has no budget set\n\nRaises:\n- HTTPException 404: If access group not found",
@@ -1812,7 +1815,8 @@
           "summary": "Get Access Group Budget",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         },
         "put": {
           "description": "Set or replace the shared budget of an access group. Idempotent.\n\nEvery key that can reach a model in the group draws from this one budget.\n\nExample:\n```bash\ncurl -X PUT 'http://localhost:4000/access_group/production-models/budget' \\\n  -H \"Authorization: Bearer $LITELLM_MASTER_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n    \"max_budget\": 100.0,\n    \"budget_duration\": \"30d\"\n  }'\n```\n\nParameters:\n- access_group: str - The access group name (URL path parameter)\n- max_budget: Optional[float] - Requests fail once the group's shared spend exceeds this\n- soft_budget: Optional[float] - Fires an alert when reached; requests still succeed\n- budget_duration: Optional[str] - Frequency of resetting the group's spend (e.g. '30d')\n- budget_id: Optional[str] - Link an existing budget instead of creating one\n\nReturns:\n- AccessGroupBudgetResponse with the stored budget and current spend\n\nRaises:\n- HTTPException 400: If no budget field is given, or budget_duration cannot be parsed\n- HTTPException 404: If access group not found",
@@ -1868,7 +1872,8 @@
           "summary": "Set Access Group Budget",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/access_group/{access_group}/delete": {
@@ -1916,7 +1921,8 @@
           "summary": "Delete Access Group",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/access_group/{access_group}/info": {
@@ -1964,7 +1970,8 @@
           "summary": "Get Access Group Info",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/access_group/{access_group}/update": {
@@ -2022,7 +2029,8 @@
           "summary": "Update Access Group",
           "tags": [
             "access_groups"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/v1/access_group": {
@@ -5482,7 +5490,8 @@
           "summary": "Get Agent Daily Activity Aggregated",
           "tags": [
             "agents"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/agent/daily/activity/aggregated/keys": {
@@ -5655,7 +5664,8 @@
           "summary": "Get Agent Daily Activity Aggregated Keys",
           "tags": [
             "agents"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/agent/daily/activity/aggregated/model_top_keys": {
@@ -5837,7 +5847,8 @@
           "summary": "Get Agent Daily Activity Model Top Keys",
           "tags": [
             "agents"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/agent/daily/activity/aggregated/search": {
@@ -6009,7 +6020,8 @@
           "summary": "Get Agent Daily Activity Aggregated Search",
           "tags": [
             "agents"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/agent/daily/activity/export": {
@@ -6202,7 +6214,8 @@
           "summary": "Get Agent Daily Activity Export",
           "tags": [
             "agents"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/v1/agents": {
@@ -7920,7 +7933,8 @@
           "summary": "Agent Skills Archive",
           "tags": [
             "anthropic_skills"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       }
     }
@@ -9158,7 +9172,8 @@
           "summary": "Get Marketplace",
           "tags": [
             "claude_code_marketplace"
-          ]
+          ],
+          "x-litellm-route-category": "public"
         }
       },
       "/claude-code/plugins": {
@@ -9299,7 +9314,8 @@
           "summary": "Upload Plugin",
           "tags": [
             "claude_code_marketplace"
-          ]
+          ],
+          "x-litellm-route-category": "file_upload"
         }
       },
       "/claude-code/plugins/{plugin_name}": {
@@ -11216,7 +11232,8 @@
           "summary": "Test Cyberark Connection",
           "tags": [
             "config_overrides"
-          ]
+          ],
+          "x-litellm-route-category": "connection_test"
         }
       },
       "/config_overrides/hashicorp_vault": {
@@ -11384,7 +11401,8 @@
           "summary": "Test Hashicorp Vault Connection",
           "tags": [
             "config_overrides"
-          ]
+          ],
+          "x-litellm-route-category": "connection_test"
         }
       }
     }
@@ -19705,6 +19723,9 @@
               ],
               "title": "Policy Template"
             },
+            "team_id": {
+              "title": "Team Id"
+            },
             "updated_at": {
               "anyOf": [
                 {
@@ -23475,7 +23496,8 @@
           "summary": "Apply Guardrail",
           "tags": [
             "guardrails"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/guardrails": {
@@ -23584,7 +23606,8 @@
           "summary": "Apply Guardrail",
           "tags": [
             "guardrails"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/guardrails/list": {
@@ -23932,7 +23955,8 @@
           "summary": "Test Custom Code Guardrail",
           "tags": [
             "guardrails"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/guardrails/ui/add_guardrail_settings": {
@@ -34881,7 +34905,8 @@
           "summary": "Cursor Chat Completions",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/cursor/models": {
@@ -34906,7 +34931,8 @@
           "summary": "Cursor Model List",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/cursor/v1/models": {
@@ -34931,7 +34957,8 @@
           "summary": "Cursor Model List",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/cursor/{endpoint}": {
@@ -37138,7 +37165,8 @@
           "summary": "Chat Completion",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/deployments/{model}/completions": {
@@ -37191,7 +37219,8 @@
           "summary": "Completion",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/deployments/{model}/embeddings": {
@@ -37244,7 +37273,8 @@
           "summary": "Embeddings",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/deployments/{model}/images/edits": {
@@ -37306,7 +37336,8 @@
           "summary": "Image Edit Api",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/deployments/{model}/images/generations": {
@@ -37358,7 +37389,8 @@
           "summary": "Image Generation",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/realtime/calls": {
@@ -37465,7 +37497,8 @@
           "summary": "Responses Api",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/responses/compact": {
@@ -37490,7 +37523,8 @@
           "summary": "Compact Response",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/responses/input_tokens": {
@@ -37515,7 +37549,8 @@
           "summary": "Responses Input Tokens",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/responses/{response_id}": {
@@ -37563,7 +37598,8 @@
           "summary": "Delete Response",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "get": {
           "description": "Get a response by ID.\n\nSupports both:\n- Polling IDs (litellm_poll_*): Returns cumulative cached content from background responses\n- Provider response IDs: Passes through to provider API\n\nFollows the OpenAI Responses API spec: https://platform.openai.com/docs/api-reference/responses/get\n\n```bash\n# Get polling response\ncurl -X GET http://localhost:4000/v1/responses/litellm_poll_abc123     -H \"Authorization: Bearer $LITELLM_MASTER_KEY\"\n\n# Get provider response\ncurl -X GET http://localhost:4000/v1/responses/resp_abc123     -H \"Authorization: Bearer $LITELLM_MASTER_KEY\"\n\n# Resume a background response's event stream after sequence number 7\ncurl -N \"http://localhost:4000/v1/responses/resp_abc123?stream=true&starting_after=7\"     -H \"Authorization: Bearer $LITELLM_MASTER_KEY\"\n```",
@@ -37655,7 +37691,8 @@
           "summary": "Get Response",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/responses/{response_id}/cancel": {
@@ -37701,7 +37738,8 @@
           "summary": "Cancel Response",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/v1/responses/{response_id}/input_items": {
@@ -37804,12 +37842,13 @@
           "summary": "Get Response Input Items",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openai/{endpoint}": {
         "delete": {
-          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n    - /openai/v1/assistants\n    - /openai/v1/threads\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
+          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
           "operationId": "openai_proxy_route_openai__endpoint__delete",
           "parameters": [
             {
@@ -37853,7 +37892,7 @@
           ]
         },
         "get": {
-          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n    - /openai/v1/assistants\n    - /openai/v1/threads\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
+          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
           "operationId": "openai_proxy_route_openai__endpoint__get",
           "parameters": [
             {
@@ -37897,7 +37936,7 @@
           ]
         },
         "patch": {
-          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n    - /openai/v1/assistants\n    - /openai/v1/threads\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
+          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
           "operationId": "openai_proxy_route_openai__endpoint__patch",
           "parameters": [
             {
@@ -37941,7 +37980,7 @@
           ]
         },
         "post": {
-          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n    - /openai/v1/assistants\n    - /openai/v1/threads\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
+          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
           "operationId": "openai_proxy_route_openai__endpoint__post",
           "parameters": [
             {
@@ -37985,7 +38024,7 @@
           ]
         },
         "put": {
-          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n    - /openai/v1/assistants\n    - /openai/v1/threads\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
+          "description": "Pass-through endpoint for OpenAI API calls.\n\nAvailable on both routes:\n- /openai/{endpoint:path} - Standard OpenAI passthrough route\n- /openai_passthrough/{endpoint:path} - Dedicated passthrough route (recommended for Responses API)\n\nUse /openai_passthrough/* when you need guaranteed passthrough to OpenAI without conflicts\nwith LiteLLM's native implementations (e.g., for the Responses API at /v1/responses).\n\nExamples:\n    Standard route:\n    - /openai/v1/chat/completions\n\n    Dedicated passthrough (for Responses API):\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
           "operationId": "openai_proxy_route_openai__endpoint__put",
           "parameters": [
             {
@@ -38072,7 +38111,8 @@
           "summary": "Openai Passthrough Route",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "get": {
           "description": "Dedicated pass-through to the OpenAI API with no overlap with LiteLLM's native\nimplementations (e.g. the Responses API at /v1/responses).\n\nExamples:\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
@@ -38116,7 +38156,8 @@
           "summary": "Openai Passthrough Route",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "patch": {
           "description": "Dedicated pass-through to the OpenAI API with no overlap with LiteLLM's native\nimplementations (e.g. the Responses API at /v1/responses).\n\nExamples:\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
@@ -38160,7 +38201,8 @@
           "summary": "Openai Passthrough Route",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "post": {
           "description": "Dedicated pass-through to the OpenAI API with no overlap with LiteLLM's native\nimplementations (e.g. the Responses API at /v1/responses).\n\nExamples:\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
@@ -38204,7 +38246,8 @@
           "summary": "Openai Passthrough Route",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "put": {
           "description": "Dedicated pass-through to the OpenAI API with no overlap with LiteLLM's native\nimplementations (e.g. the Responses API at /v1/responses).\n\nExamples:\n    - /openai_passthrough/v1/responses\n    - /openai_passthrough/v1/responses/{response_id}\n    - /openai_passthrough/v1/responses/{response_id}/input_items\n\n[Docs](https://docs.litellm.ai/docs/pass_through/openai_passthrough)",
@@ -38248,7 +38291,8 @@
           "summary": "Openai Passthrough Route",
           "tags": [
             "llm_passthrough"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/openrouter/{endpoint}": {
@@ -40907,7 +40951,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "get": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -40925,7 +40970,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "head": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -40943,7 +40989,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "options": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -40961,7 +41008,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "patch": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -40979,7 +41027,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "post": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -40997,7 +41046,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "put": {
           "description": "Serve the aggregate MCP endpoint on the bare ``/mcp`` spelling: the\n``/mcp`` mount cannot match its bare prefix, and the resulting 307 breaks\nMCP clients behind TLS-terminating proxies.",
@@ -41015,7 +41065,8 @@
           "summary": "Aggregate Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/mcp-rest/test/connection": {
@@ -41257,7 +41308,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "get": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41275,7 +41327,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "head": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41293,7 +41346,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "options": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41311,7 +41365,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "patch": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41329,7 +41384,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "post": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41347,7 +41403,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "put": {
           "description": "Serve the fixed three-tool MCP proxy surface.",
@@ -41365,7 +41422,8 @@
           "summary": "Proxy Mcp Route",
           "tags": [
             "mcp_app"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       }
     }
@@ -44896,7 +44954,8 @@
           "summary": "Get Callback Configs",
           "tags": [
             "mcp_discoverable"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/callbacks/list": {
@@ -44923,7 +44982,8 @@
           "summary": "List Callbacks",
           "tags": [
             "mcp_discoverable"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/guardrails/register": {
@@ -49349,7 +49409,8 @@
           "summary": "Get Client Ip",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "dataplane_local"
         }
       },
       "/v1/mcp/openapi-registry": {
@@ -49797,7 +49858,8 @@
           "summary": "Add Session Mcp Server",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "auth"
         }
       },
       "/v1/mcp/server/register": {
@@ -50106,7 +50168,8 @@
           "summary": "Delete Mcp Oauth User Credential",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "auth"
         },
         "post": {
           "description": "Store the calling user's OAuth2 token for an OpenAPI MCP server",
@@ -50162,7 +50225,8 @@
           "summary": "Store Mcp Oauth User Credential",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "auth"
         }
       },
       "/v1/mcp/server/{server_id}/oauth-user-credential/status": {
@@ -50210,7 +50274,8 @@
           "summary": "Get Mcp Oauth User Credential Status",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "auth"
         }
       },
       "/v1/mcp/server/{server_id}/pin": {
@@ -50435,7 +50500,8 @@
           "summary": "Delete Mcp User Credential",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         },
         "post": {
           "description": "Store or update the calling user's API key for a BYOK MCP server",
@@ -50491,7 +50557,8 @@
           "summary": "Store Mcp User Credential",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         }
       },
       "/v1/mcp/server/{server_id}/user-credentials": {
@@ -50591,7 +50658,8 @@
           "summary": "Clear Mcp User Env Vars",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         },
         "get": {
           "description": "Return the calling user's per-user MCP env var status for this server.",
@@ -50637,7 +50705,8 @@
           "summary": "Get Mcp User Env Vars",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         },
         "post": {
           "description": "Store the calling user's per-user MCP env var values for this server. Submitted values are merged over any previously stored values, so you only send the fields you want to set or change; a variable omitted (or sent empty) keeps its stored value. Use DELETE to clear all stored values.",
@@ -50693,7 +50762,8 @@
           "summary": "Store Mcp User Env Vars",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         }
       },
       "/v1/mcp/sessions": {
@@ -51100,7 +51170,8 @@
           "summary": "List Mcp User Credentials",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         }
       },
       "/v1/mcp/user-env-vars/status": {
@@ -51131,7 +51202,8 @@
           "summary": "List Mcp User Env Var Status",
           "tags": [
             "mcp_management"
-          ]
+          ],
+          "x-litellm-route-category": "user_credentials"
         }
       }
     }
@@ -54818,7 +54890,8 @@
           "summary": "Enrich Policy Template",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/policy/templates/enrich/stream": {
@@ -54863,7 +54936,8 @@
           "summary": "Enrich Policy Template Stream",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/policy/templates/suggest": {
@@ -54912,7 +54986,8 @@
           "summary": "Suggest Policy Templates",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/policy/templates/test": {
@@ -54959,7 +55034,8 @@
           "summary": "Test Policy Template",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/policy/test": {
@@ -55006,7 +55082,8 @@
           "summary": "Test Policy Matching",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "management"
         }
       },
       "/policy/validate": {
@@ -55098,7 +55175,8 @@
           "summary": "Test Policies And Guardrails",
           "tags": [
             "policies"
-          ]
+          ],
+          "x-litellm-route-category": "dataplane_local"
         }
       }
     }
@@ -56970,7 +57048,8 @@
           "summary": "Test Pipeline",
           "tags": [
             "policy_engine"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/policies/usage/overview": {
@@ -58330,7 +58409,8 @@
           "summary": "Test Prompt",
           "tags": [
             "prompts"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/prompts/{prompt_id}": {
@@ -58755,7 +58835,8 @@
           "summary": "Convert Prompt File To Json",
           "tags": [
             "prompts"
-          ]
+          ],
+          "x-litellm-route-category": "dataplane_local"
         }
       }
     }
@@ -62681,7 +62762,8 @@
           "summary": "Test Search Tool Connection",
           "tags": [
             "search_tools"
-          ]
+          ],
+          "x-litellm-route-category": "connection_test"
         }
       },
       "/search_tools/ui/available_providers": {
@@ -65340,7 +65422,8 @@
           "summary": "Scan Draft Skill",
           "tags": [
             "skill_hub"
-          ]
+          ],
+          "x-litellm-route-category": "file_upload"
         }
       },
       "/skill-hub/skills/upload": {
@@ -65395,7 +65478,8 @@
           "summary": "Upload Skill",
           "tags": [
             "skill_hub"
-          ]
+          ],
+          "x-litellm-route-category": "file_upload"
         }
       },
       "/skill-hub/skills/{name}": {
@@ -65962,7 +66046,8 @@
           "summary": "Replace Skill Archive",
           "tags": [
             "skill_hub"
-          ]
+          ],
+          "x-litellm-route-category": "file_upload"
         }
       },
       "/skill-hub/skills/{name}/versions": {
@@ -66774,7 +66859,8 @@
           "summary": "Start Skill Scan",
           "tags": [
             "skill_hub"
-          ]
+          ],
+          "x-litellm-route-category": "runs_caller_input"
         }
       },
       "/skill-hub/submissions/{submission_id}/upload": {
@@ -66832,7 +66918,8 @@
           "summary": "Edit Submission Archive",
           "tags": [
             "skill_hub"
-          ]
+          ],
+          "x-litellm-route-category": "file_upload"
         }
       },
       "/skill-hub/submissions/{submission_id}/withdraw": {
@@ -67719,7 +67806,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "get": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67758,7 +67846,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "head": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67797,7 +67886,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "options": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67836,7 +67926,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "patch": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67875,7 +67966,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "post": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67914,7 +68006,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         },
         "put": {
           "description": "Namespace a toolset as its own MCP endpoint.\n\nConnecting to /toolset/<name>/mcp exposes exactly the tools defined in\nthe toolset. Access is enforced: API keys other than an admin's key with no\nteam must hold the toolset through one of their grant sources, or the\nrequest will be rejected with a 403.",
@@ -67953,7 +68046,8 @@
           "summary": "Toolset Mcp Route",
           "tags": [
             "tools"
-          ]
+          ],
+          "x-litellm-route-category": "inference"
         }
       },
       "/v1/tool/list": {
