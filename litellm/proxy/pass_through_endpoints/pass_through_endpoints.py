@@ -2506,17 +2506,19 @@ async def pass_through_request(
                 status_code=relay_response.status_code,
             )
 
-        response = await HttpPassThroughEndpointHelpers.non_streaming_http_request_handler(
-            request=request,
-            async_client=async_client,
-            url=url,
-            headers=outbound_headers,
-            requested_query_params=requested_query_params,
-            _parsed_body=forwarded_json_body,
-            forward_multipart=is_multipart,
-            validate_redirects=validate_redirects,
-            raw_body=state_raw_body,
-            raw_response=raw_response,
+        response = await (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+            HttpPassThroughEndpointHelpers.non_streaming_http_request_handler(
+                request=request,
+                async_client=async_client,
+                url=url,
+                headers=outbound_headers,
+                requested_query_params=requested_query_params,
+                _parsed_body=forwarded_json_body,
+                forward_multipart=is_multipart,
+                validate_redirects=validate_redirects,
+                raw_body=state_raw_body,
+                raw_response=raw_response,
+            )
         )
         fallback_plan: Final[object] = getattr(getattr(request, "state", None), PASSTHROUGH_FALLBACK_STATE, None)
         if isinstance(fallback_plan, VectorStorePassthroughPlan):
