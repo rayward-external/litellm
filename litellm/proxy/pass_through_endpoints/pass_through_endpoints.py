@@ -1681,9 +1681,7 @@ _LITELLM_OWNED_BODY_KEYS: Final = frozenset({"litellm_logging_obj"})
 _ABSENT: Final = object()
 
 
-def client_params_snapshot(
-    body: Mapping[str, object], client_params: Mapping[str, object]
-) -> Mapping[str, object]:
+def client_params_snapshot(body: Mapping[str, object], client_params: Mapping[str, object]) -> Mapping[str, object]:
     return copy.deepcopy({k: body[k] for k in client_params if k in body and k not in _LITELLM_OWNED_BODY_KEYS})
 
 
