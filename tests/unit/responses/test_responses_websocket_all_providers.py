@@ -4931,7 +4931,7 @@ class TestNativeWebSocketDeploymentDefaults:
 
         forwarded: Final = json.loads(await handler._mask_response_create(json.dumps(frame)))
 
-        assert (forwarded["response"] if nested else forwarded)["input"] == [question, follow_up]
+        assert forwarded["input"] == [question, follow_up]
 
     @pytest.mark.asyncio
     async def test_gemini_function_call_keeps_its_thought_signature_on_a_gemini_deployment(self):
