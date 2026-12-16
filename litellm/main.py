@@ -6789,7 +6789,7 @@ def completion(
         bridges_to_responses_api: Final = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             responses_api_model_info.get("mode") == "responses" and may_bridge_to_responses_api
         )
-        allowed_openai_params: Final[list[str] | None] = (
+        allowed_openai_params: Final[list[str] | None] = (  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             [
                 *allowed_openai_param_names(kwargs.get("allowed_openai_params")),
                 "reasoning_effort",

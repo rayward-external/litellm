@@ -160,7 +160,7 @@ from litellm.proxy.common_utils.http_parsing_utils import (  # noqa: F401  # leg
     _safe_get_request_headers,  # pyright: ignore[reportPrivateUsage,reportUnusedImport]  # backwards-compatible package export
     is_opaque_pass_through_request,
     read_request_body,
-    request_sent_body,
+    request_sent_body,  # pyright: ignore[reportUnusedImport]  # used only inside pass_through_request, which basedpyright gives up analyzing for complexity
     request_sent_json_object,
     safe_get_request_headers,
 )
@@ -1739,7 +1739,9 @@ def _with_client_litellm_params(
     return {**{k: merged[k] for k in client_key_order if k in merged}, **merged}
 
 
-def _eu_jev_client_body(custom_llm_provider: str | None, body: Mapping[str, object]) -> Mapping[str, object] | None:
+def _eu_jev_client_body(  # pyright: ignore[reportUnusedFunction]  # called only from pass_through_request, which basedpyright gives up analyzing for complexity
+    custom_llm_provider: str | None, body: Mapping[str, object]
+) -> Mapping[str, object] | None:
     return MappingProxyType(dict(body)) if custom_llm_provider == "eu_jev" else None
 
 
@@ -1772,7 +1774,7 @@ def _client_sent_body(
     return request_sent_json_object(request) or parsed_body
 
 
-def _prepare_passthrough_client_body(
+def _prepare_passthrough_client_body(  # pyright: ignore[reportUnusedFunction]  # called only from pass_through_request, which basedpyright gives up analyzing for complexity
     body: Mapping[str, object],
     sent_body: Mapping[str, object],
     auth: UserAPIKeyAuth,
@@ -2113,7 +2115,10 @@ async def pass_through_request(
                 stream=stream,
             )
         )
-        typed_body: Final[Mapping[str, object]] = cast(Mapping[str, object], _parsed_body)  # cast-ok: json
+        # cast-ok: json
+        typed_body: Final[Mapping[str, object]] = cast(  # pyright: ignore[reportUnusedVariable]  # used next line
+            Mapping[str, object], _parsed_body
+        )
         guardrail_body: Final = guardrail_request_data_with_streaming(
             typed_body, is_streaming=is_streaming_pass_through
         )

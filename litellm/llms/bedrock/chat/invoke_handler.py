@@ -666,6 +666,7 @@ class AWSEventStreamDecoder:
         self._thinking_content_block_index: int | None = None
         self._provider_reasoning_tokens: int | None = None
         self._llama_prompt_tokens: int | None = None
+        self.accumulated_reasoning_content: str = ""
         self._streamed_content_length = 0
         self._content_block_index: int | None = None
         self._content_block_start = 0

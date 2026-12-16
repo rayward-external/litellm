@@ -1399,3 +1399,24 @@ def test_a_sync_stream_failing_before_content_falls_back_within_what_is_left_of_
     assert collect_texts_sync(stream) == "from b"
     assert host.deployments_called("completion") == ["a", "b"]
     assert host.calls_to("completion")[1].kwargs["timeout"] == 3
+
+
+@pytest.mark.asyncio
+async def test_retry_tags_do_not_accumulate_across_deployments(make_core: MakeCore, host: ScriptedHost) -> None:
+    """Deployment-level attribution tags, winning-deployment-only (rayward fork patch), on
+    ``update_kwargs_with_deployment`` (litellm/router_rust/invoke/shaping.py), restored after the
+    2026-11-08 sync's router_python_core.py deletion dropped it. The request's kwargs dict is
+    reused across retries/fallbacks, so merging each serving deployment's own tags into the live
+    ``metadata["tags"]`` would accumulate every failed attempt's tags onto the one that finally
+    succeeds, instead of carrying only the serving deployment's tags on each attempt."""
+    core = build(
+        make_core,
+        model_list=[deployment("a", "a", tags=["ta"]), deployment("b", "b", tags=["tb"])],
+        fallbacks=[{"a": ["b"]}],
+    )
+    host.answer("openai/a", rate_limit())
+
+    await complete(core)
+
+    calls = host.calls_to("acompletion")
+    assert [call.kwargs["metadata"]["tags"] for call in calls] == [["ta"], ["tb"]]
