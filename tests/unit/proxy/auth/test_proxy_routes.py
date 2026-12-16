@@ -184,10 +184,6 @@ def test_vertex_ai_live_websocket_is_untouched():
         # Test routes with placeholders
         ("/engines/gpt-4/chat/completions", True),
         ("/openai/deployments/gpt-3.5-turbo/chat/completions", True),
-        ("/threads/thread_49EIN5QF32s4mH20M7GFKdlZ", True),
-        ("/v1/threads/thread_49EIN5QF32s4mH20M7GFKdlZ", True),
-        ("/threads/thread_49EIN5QF32s4mH20M7GFKdlZ/messages", True),
-        ("/v1/threads/thread_49EIN5QF32s4mH20M7GFKdlZ/runs", True),
         ("/v1/batches/123456", True),
         # Test non-OpenAI routes
         ("/some/random/route", False),

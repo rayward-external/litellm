@@ -752,43 +752,74 @@ describe("CreateUserButton", () => {
       });
       expect(submittedPayload().models).toEqual(["no-default-models"]);
     });
+
+    it("should send budget_limits and model_max_budget when configured by a licensed admin", async () => {
+      const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+      vi.mocked(networking.modelAvailableCall).mockResolvedValue({ data: [{ id: "gpt-4" }] });
+      mockUserCreateCall.mockResolvedValue({ data: { user_id: "u8" } });
+      mockInvitationCreateCall.mockResolvedValue({ id: "i8", user_id: "u8", has_user_setup_sso: false } as any);
+
+      renderWithProviders(<CreateUserButton {...defaultProps} possibleUIRoles={ROLES} premiumUser={true} />);
+      const dialog = await openStandaloneModal(user);
+
+      await user.type(within(dialog).getByLabelText(/user email/i), "budgets@example.com");
+      await user.click(within(dialog).getByRole("button", { name: /add budget window/i }));
+      const budgetInputsAfterWindow = within(dialog).getAllByPlaceholderText("Max Budget");
+      await user.type(budgetInputsAfterWindow[0], "50");
+
+      await user.click(within(dialog).getByRole("button", { name: /add model budget/i }));
+      await user.click(within(dialog).getByPlaceholderText("Select model"));
+      await user.click(await screen.findByText("gpt-4"));
+      const budgetInputsAfterModel = within(dialog).getAllByPlaceholderText("Max Budget");
+      await user.type(budgetInputsAfterModel[1], "12");
+
+      await user.click(within(dialog).getByRole("button", { name: /invite user/i }));
+
+      await waitFor(() => {
+        expect(mockUserCreateCall).toHaveBeenCalled();
+      });
+      expect(submittedPayload().budget_limits).toEqual([{ budget_duration: "24h", max_budget: 50 }]);
+      expect(submittedPayload().model_max_budget).toEqual({
+        "gpt-4": { budget_limit: 12, time_period: "30d" },
+      });
+    });
+
+    it("should lock the per-model budget editor when premiumUser is false", async () => {
+      const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+      renderWithProviders(<CreateUserButton {...defaultProps} possibleUIRoles={ROLES} premiumUser={false} />);
+      const dialog = await openStandaloneModal(user);
+
+      expect(within(dialog).getByRole("button", { name: /add model budget/i })).toBeDisabled();
+    });
   });
 
   describe("generateUUID", () => {
     it("uses crypto.getRandomValues, never Math.random, when crypto.randomUUID is unavailable", () => {
-      const originalRandomUUID = crypto.randomUUID;
-      // @ts-expect-error simulating an environment without crypto.randomUUID
-      crypto.randomUUID = undefined;
-      const getRandomValuesSpy = vi.spyOn(crypto, "getRandomValues");
+      const realCrypto = globalThis.crypto;
+      const getRandomValues = vi.fn(<T extends ArrayBufferView>(array: T): T => realCrypto.getRandomValues(array));
       const mathRandomSpy = vi.spyOn(Math, "random");
+      vi.stubGlobal("crypto", { getRandomValues });
 
       try {
         const id = generateUUID();
         expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-        expect(getRandomValuesSpy).toHaveBeenCalled();
+        expect(getRandomValues).toHaveBeenCalled();
         expect(mathRandomSpy).not.toHaveBeenCalled();
       } finally {
-        crypto.randomUUID = originalRandomUUID;
-        getRandomValuesSpy.mockRestore();
+        vi.unstubAllGlobals();
         mathRandomSpy.mockRestore();
       }
     });
 
     it("throws instead of falling back to Math.random when no secure RNG is available", () => {
-      const originalRandomUUID = crypto.randomUUID;
-      const originalGetRandomValues = crypto.getRandomValues;
-      // @ts-expect-error simulating an environment without any Web Crypto API
-      crypto.randomUUID = undefined;
-      // @ts-expect-error simulating an environment without any Web Crypto API
-      crypto.getRandomValues = undefined;
       const mathRandomSpy = vi.spyOn(Math, "random");
+      vi.stubGlobal("crypto", {});
 
       try {
         expect(() => generateUUID()).toThrow();
         expect(mathRandomSpy).not.toHaveBeenCalled();
       } finally {
-        crypto.randomUUID = originalRandomUUID;
-        crypto.getRandomValues = originalGetRandomValues;
+        vi.unstubAllGlobals();
         mathRandomSpy.mockRestore();
       }
     });
