@@ -1681,7 +1681,7 @@ _LITELLM_OWNED_BODY_KEYS: Final = frozenset({"litellm_logging_obj"})
 _ABSENT: Final = object()
 
 
-def _client_params_before_hooks(
+def client_params_snapshot(
     body: Mapping[str, object], client_params: Mapping[str, object]
 ) -> Mapping[str, object]:
     return copy.deepcopy({k: body[k] for k in client_params if k in body and k not in _LITELLM_OWNED_BODY_KEYS})
@@ -1730,7 +1730,7 @@ def client_params_with_hook_edits(
     return _with_hook_edits(client_params, before_hooks, after_hooks)
 
 
-def _with_client_litellm_params(
+def with_client_litellm_params(
     body: Mapping[str, object] | None, params: Mapping[str, object], client_key_order: tuple[str, ...]
 ) -> Mapping[str, object] | None:
     if body is None or not params:
@@ -1762,7 +1762,7 @@ class _PassthroughClientBody:
     key_order: tuple[str, ...]
 
 
-def _client_sent_body(
+def sent_client_body(
     request: Request,
     parsed_body: Mapping[str, object],
     custom_body: Mapping[str, object] | None,
@@ -2045,10 +2045,10 @@ async def pass_through_request(
             _parsed_body,
         )
 
-        parsed_client_body: Final = TypeAdapter(Mapping[str, object]).validate_python(_parsed_body)
+        _parsed_client_body: Final = TypeAdapter(Mapping[str, object]).validate_python(_parsed_body)
         client_body: Final = _prepare_passthrough_client_body(
-            parsed_client_body,
-            _client_sent_body(request, parsed_client_body, custom_body, is_multipart, strip_litellm_params),
+            _parsed_client_body,
+            sent_client_body(request, _parsed_client_body, custom_body, is_multipart, strip_litellm_params),
             user_api_key_dict,
             custom_llm_provider,
             strip_litellm_params,
@@ -2119,17 +2119,17 @@ async def pass_through_request(
         typed_body: Final[Mapping[str, object]] = cast(  # pyright: ignore[reportUnusedVariable]  # used next line
             Mapping[str, object], _parsed_body
         )
-        guardrail_body: Final = guardrail_request_data_with_streaming(
+        _guardrail_body: Final = guardrail_request_data_with_streaming(
             typed_body, is_streaming=is_streaming_pass_through
         )
-        _parsed_body = guardrail_body
+        _parsed_body = _guardrail_body
 
         _check_opaque_content(raw_response)
-        client_params_before_hooks: Final = _client_params_before_hooks(
-            guardrail_body, client_body.forwarded_litellm_params
+        _client_params_before_hooks: Final = client_params_snapshot(
+            _guardrail_body, client_body.forwarded_litellm_params
         )
-        logging_obj.passthrough_client_params_before_hooks = client_params_before_hooks
-        stamp_request_team_id(guardrail_body, user_api_key_dict.team_id)
+        logging_obj.passthrough_client_params_before_hooks = _client_params_before_hooks
+        stamp_request_team_id(_guardrail_body, user_api_key_dict.team_id)
 
         ### CALL HOOKS ### - modify incoming data / reject request before calling the model
         _parsed_body = await proxy_logging_obj.pre_call_hook(
@@ -2181,8 +2181,8 @@ async def pass_through_request(
                 client_body.metadata, hooked_body, str(url), proxy_logging_obj.request_has_pre_call_guardrails
             )
         )
-        upstream_litellm_params: Final = client_params_with_hook_edits(
-            client_body.forwarded_litellm_params, client_params_before_hooks, hooked_body
+        _upstream_litellm_params: Final = client_params_with_hook_edits(
+            client_body.forwarded_litellm_params, _client_params_before_hooks, hooked_body
         )
         kwargs = HttpPassThroughEndpointHelpers.init_kwargs_for_pass_through_endpoint(  # rebind-ok: pre-existing rebinding on a rename-only line
             user_api_key_dict=user_api_key_dict,
@@ -2356,9 +2356,9 @@ async def pass_through_request(
         outbound_headers, upstream_body = _filtered_upstream_request(
             upstream_request_filter,
             upstream_headers,
-            _with_client_litellm_params(
+            with_client_litellm_params(
                 _with_client_metadata(outgoing_body, forwarded_client_metadata),
-                upstream_litellm_params,
+                _upstream_litellm_params,
                 client_body.key_order,
             ),
             _METADATA_ADAPTER.validate_python(kwargs["litellm_params"]),
