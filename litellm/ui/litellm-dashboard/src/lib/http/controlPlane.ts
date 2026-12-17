@@ -11,7 +11,9 @@ export const controlPlaneSessionKey = (prefix: string) => `litellm_control_plane
 export async function discoverControlPlane() {
   const response = await fetch("/litellm/.well-known/litellm-ui-config", {
     headers: { Accept: "application/json" },
-    credentials: "omit",
+    // Same-origin cookies, so a cookie-authenticated proxy in front of the UI
+    // passes discovery through instead of answering with its sign-in redirect.
+    credentials: "same-origin",
     redirect: "error",
   });
   if (response.status === 404) return null;
