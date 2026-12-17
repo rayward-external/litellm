@@ -3,7 +3,7 @@ import contextlib
 import json
 import math
 import time
-from collections.abc import AsyncGenerator, Iterable, Mapping
+from collections.abc import AsyncGenerator, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -161,6 +161,10 @@ def upstream_stream_monitor_for(
     return UpstreamStreamMonitor()
 
 
+def _reraise_every_failure(_failure: BaseException) -> None:
+    return None
+
+
 def wrap_sse_stream_with_keepalive_pings(
     stream: AsyncGenerator[str, None],
     ping_interval_seconds: float | str | None,
@@ -169,6 +173,7 @@ def wrap_sse_stream_with_keepalive_pings(
     idle_error_chunk: str | None = None,
     monitor: UpstreamStreamMonitor | None = None,
     identity: UpstreamStreamIdentity | None = None,
+    error_frame_after_start: Callable[[BaseException], str | None] = _reraise_every_failure,
 ) -> AsyncGenerator[str, None]:
     """Fill idle gaps in an SSE stream, including the one before its first chunk.
 
@@ -209,6 +214,7 @@ def wrap_sse_stream_with_keepalive_pings(
         ),
         monitor=monitor,
         identity=identity,
+        error_frame_after_start=error_frame_after_start,
     )
 
 
@@ -216,6 +222,7 @@ async def _keepalive_ping_stream(
     stream: AsyncGenerator[str, None],
     ping_interval_seconds: float,
     ping_chunk: str,
+    error_frame_after_start: Callable[[BaseException], str | None],
     max_upstream_idle_seconds: float | None = None,
     idle_error_chunk: str | None = None,
     monitor: UpstreamStreamMonitor | None = None,
@@ -243,6 +250,7 @@ async def _keepalive_ping_stream(
         time.monotonic() if idle_deadline_seconds is not None else 0.0
     )
     next_ping_at = upstream_wait_started + ping_interval_seconds  # rebind-ok: re-armed after each ping and chunk
+    started = False  # rebind-ok: flips once the first frame has sent the response status
 
     def idle_window_started() -> float:
         if monitor is not None and monitor.last_upstream_activity > upstream_wait_started:
@@ -291,12 +299,18 @@ async def _keepalive_ping_stream(
                 # deliberately leaves the idle window alone. Resetting it here
                 # would make the cap unreachable on exactly the stream shape it
                 # exists for: a hung upstream held open by our own pings.
+                started = True
                 yield ping_chunk
                 continue
-            try:
-                yield pending.result()
-            except StopAsyncIteration:
+            if isinstance(failure := pending.exception(), StopAsyncIteration):
                 return
+            if failure is not None:
+                if not started or (late_frame := error_frame_after_start(failure)) is None:
+                    raise failure
+                yield late_frame
+                return
+            started = True
+            yield pending.result()
             if idle_deadline_seconds is not None:
                 # After the yield, never before: the restamp marks the start of
                 # the wait on the NEXT upstream chunk, so a consumer that parked
