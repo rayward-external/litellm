@@ -5190,6 +5190,8 @@ class ProxyBaseLLMRequestProcessing:
                                 else requested_model_from_client
                             ),
                             keepalive_ping_interval_seconds=litellm.anthropic_sse_ping_interval_seconds,
+                            upstream_stream_monitor=stream_idle_monitor,
+                            upstream_stream_identity=stream_identity,
                         )
                     # Non-streaming response - fall through to normal response handling
                 elif select_data_generator:
@@ -6606,6 +6608,7 @@ class ProxyBaseLLMRequestProcessing:
         seal_open_frame: Callable[[bytes], str] | None = None,
         answer_status: Callable[[Exception], Exception] | None = None,
         serialize_refusal_after_output: bool = False,
+        upstream_stream_monitor: UpstreamStreamMonitor | None = None,
     ) -> AsyncGenerator[str, None]:
         """
         Shared streaming data generator: runs proxy iterator hook, per-chunk hook,
@@ -6829,6 +6832,8 @@ class ProxyBaseLLMRequestProcessing:
         request: Request | None = None,
         restamp_model: str | None = None,
         keepalive_ping_interval_seconds: float | str | None = None,
+        upstream_stream_monitor: UpstreamStreamMonitor | None = None,
+        upstream_stream_identity: UpstreamStreamIdentity | None = None,
     ) -> AsyncGenerator[str, None]:
         """
         Anthropic /messages streaming data generator, which requires SSE events.
@@ -6856,8 +6861,12 @@ class ProxyBaseLLMRequestProcessing:
                 seal_open_frame=seal_open_sse_frame,
                 answer_status=with_answered_status,
                 serialize_refusal_after_output=True,
+                upstream_stream_monitor=upstream_stream_monitor,
             ),
             ping_interval_seconds=keepalive_ping_interval_seconds,
+            max_upstream_idle_seconds=litellm.stream_max_upstream_idle_seconds,
+            monitor=upstream_stream_monitor,
+            identity=upstream_stream_identity,
             error_frame_after_start=_anthropic_refusal_sse_frame,
         )
 

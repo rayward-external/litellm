@@ -244,8 +244,8 @@ from litellm.types.utils import (
     ModelInfo,
     ModelResponseStream,
     ProviderRoutingHints,
-    RawRequestTypedDict,
-    StreamingChoices,
+    RawRequestTypedDict,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    StreamingChoices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
 from litellm.types.workload_identity import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     ANTHROPIC_WIF_KWARGS_KEYS,
@@ -339,7 +339,9 @@ from .litellm_core_utils.streaming_chunk_builder_utils import (
     ChunkProcessor as ChunkProcessor,  # noqa: PLC0414  # public re-export
 )
 from .llms.anthropic.chat import AnthropicChatCompletion
-from .llms.anthropic.common_utils import is_claude_tool_target
+from .llms.anthropic.common_utils import (
+    is_claude_tool_target,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+)
 from .llms.anthropic_google_cloud.common_utils import GOOGLE_CLOUD_DEPLOYMENT_KWARGS
 from .llms.azure.audio_transcriptions import AzureAudioTranscription
 from .llms.azure.azure import AzureChatCompletion, check_dynamic_azure_params
@@ -3660,7 +3662,7 @@ def _complete_anthropic_google_cloud(ctx: CompletionDispatchContext) -> _Complet
     )
 
 
-def _complete_nlp_cloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_nlp_cloud(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -7388,7 +7390,7 @@ def completion(
         elif custom_llm_provider == "anthropic_text":
             response = _complete_anthropic_text(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "anthropic":
-            response = _complete_anthropic(_dispatch_ctx)
+            response = _complete_anthropic(_dispatch_ctx)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         elif custom_llm_provider == "anthropic_google_cloud":
             response = _complete_anthropic_google_cloud(  # rebind-ok: dispatch chain binds response per branch  # pyright: ignore[reportUnusedVariable]  # read by the return after the chain, as on every sibling branch
                 _dispatch_ctx
