@@ -53,13 +53,7 @@ import { checkTokenValidity } from "@/utils/jwtUtils";
 import { getCookie } from "@/utils/cookieUtils";
 import { getLoginUrl } from "@/utils/returnUrlUtils";
 import { uiHref } from "@/utils/uiHref";
-import {
-  DECISIONS_DOCS_URL,
-  DECISIONS_MODE,
-  SYSTEM_ONE_PLAYGROUND_ROUTE,
-  displayMode,
-  isDecisionMode,
-} from "@/lib/decisionModels";
+import { DECISIONS_DOCS_URL, DECISIONS_MODE, SYSTEM_ONE_PLAYGROUND_ROUTE, isDecisionMode } from "@/lib/decisionModels";
 import DecisionModelGarden from "@/components/AIHub/DecisionModelGarden";
 import { DeploymentPricingBreakdown } from "@/components/molecules/models/DeploymentPricingBreakdown";
 import { ModelCustomMetadata } from "./ModelCustomMetadata";
@@ -83,7 +77,7 @@ function modelTableEmptyState(
   showsDecisionGarden: boolean,
   selectedMode: string,
 ): { title: string; body: string } {
-  if (showsDecisionGarden && selectedMode === DECISIONS_MODE && !models.some((model) => isDecisionMode(model.mode))) {
+  if (showsDecisionGarden && isDecisionMode(selectedMode) && !models.some((model) => isDecisionMode(model.mode))) {
     return {
       title: i18n.t("aiHub.modelHubTable.models.empty.decisionsTitle"),
       body: i18n.t("aiHub.modelHubTable.models.empty.decisionsBody"),
@@ -138,7 +132,7 @@ const ModelHubTable: React.FC<ModelHubTableProps> = ({
   const [selectedMode, setSelectedMode] = useState<string>("");
   const [selectedProvider, setSelectedProvider] = useState("");
   const isDashboardCatalog = !isChat && !publicPage;
-  const showDecisionGarden = isDashboardCatalog && (selectedMode === "" || selectedMode === DECISIONS_MODE);
+  const showDecisionGarden = isDashboardCatalog && (selectedMode === "" || isDecisionMode(selectedMode));
   const [isMakePublicModalVisible, setIsMakePublicModalVisible] = useState(false);
   // Agent Hub state
   const [agentHubData, setAgentHubData] = useState<AgentHubData[] | null>(null);
@@ -770,7 +764,7 @@ const ModelHubTable: React.FC<ModelHubTableProps> = ({
                   </div>
                   <div>
                     <p className="font-medium">{t("aiHub.modelHubTable.modelDialog.mode")}</p>
-                    <p>{displayMode(selectedModel.mode) ?? t("aiHub.modelHubTable.modelDialog.notSpecified")}</p>
+                    <p>{selectedModel.mode ?? t("aiHub.modelHubTable.modelDialog.notSpecified")}</p>
                   </div>
                   <div>
                     <p className="font-medium">{t("aiHub.modelHubTable.modelDialog.providers")}</p>

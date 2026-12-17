@@ -1,3 +1,4 @@
+from types import MappingProxyType
 from typing import Final, List, Optional
 
 import litellm
@@ -9,6 +10,12 @@ from litellm.litellm_core_utils.llm_request_utils import (
     get_proxy_server_request_headers,
 )
 from litellm.types.utils import StandardCallbackDynamicParams
+
+_DISABLE_ALIASES: Final = MappingProxyType({"s3_v2": frozenset({"s3"}), "aws_sqs": frozenset({"sqs"})})
+
+
+def _is_listed(callback_name: str, disabled_callbacks: List[str]) -> bool:
+    return any(name in disabled_callbacks for name in {callback_name, *_DISABLE_ALIASES.get(callback_name, ())})
 
 
 class EnterpriseCallbackControls:
@@ -43,28 +50,19 @@ class EnterpriseCallbackControls:
                 #########################################################
                 # premium user check
                 #########################################################
-                if (
-                    not EnterpriseCallbackControls._should_allow_dynamic_callback_disabling()
-                ):
+                if not EnterpriseCallbackControls._should_allow_dynamic_callback_disabling():
                     return False
                 #########################################################
                 if isinstance(callback, str):
-                    if callback.lower() in disabled_callbacks:
+                    if _is_listed(callback.lower(), disabled_callbacks):
                         verbose_logger.debug(
                             f"Not logging to {callback} because it is disabled via {X_LITELLM_DISABLE_CALLBACKS}"
                         )
                         return True
                 elif isinstance(callback, CustomLogger | CustomLoggerV2):
                     # get the string name of the callback
-                    callback_str = (
-                        CustomLoggerRegistry.get_callback_str_from_class_type(
-                            callback.__class__
-                        )
-                    )
-                    if (
-                        callback_str is not None
-                        and callback_str.lower() in disabled_callbacks
-                    ):
+                    callback_str = CustomLoggerRegistry.get_callback_str_from_class_type(callback.__class__)
+                    if callback_str is not None and _is_listed(callback_str.lower(), disabled_callbacks):
                         verbose_logger.debug(
                             f"Not logging to {callback_str} because it is disabled via {X_LITELLM_DISABLE_CALLBACKS}"
                         )
@@ -76,8 +74,7 @@ class EnterpriseCallbackControls:
 
     @staticmethod
     def get_disabled_callbacks(
-        litellm_params: dict,
-        standard_callback_dynamic_params: StandardCallbackDynamicParams,
+        litellm_params: dict, standard_callback_dynamic_params: StandardCallbackDynamicParams
     ) -> Optional[List[str]]:
         """
         Get the disabled callbacks from the standard callback dynamic params.
