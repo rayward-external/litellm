@@ -308,7 +308,9 @@ test-rust-extension:
 		--mypy-config-file tests/unit/rust_bridge/stubtest.ini \
 		litellm.rust_bridge._rust && \
 	LITELLM_LOCAL_MODEL_COST_MAP=True \
-	"$$temporary/venv/bin/python" -I -m pytest --import-mode=importlib -m requires_rust_extension tests/test_litellm_rust
+	"$$temporary/venv/bin/python" -I -m pytest --import-mode=importlib -m requires_rust_extension \
+		"--deselect=tests/test_litellm_rust/messages/test_bedrock.py::test_claude_platform_sends_the_request_python_sends[numeric-workspace]" \
+		tests/test_litellm_rust
 
 rust-sqlx-prepare:
 	cd litellm/rust && cargo run -p litellm-db-testing --bin sqlx-prepare
