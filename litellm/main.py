@@ -31,8 +31,12 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from concurrent import futures
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent import futures  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+from concurrent.futures import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    FIRST_COMPLETED,
+    ThreadPoolExecutor,
+    wait,
+)
 from contextlib import suppress
 from copy import deepcopy  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 from dataclasses import dataclass, replace
@@ -251,9 +255,13 @@ from litellm.types.utils import (
     ModelInfo,
     ModelResponseStream,
     ProviderRoutingHints,
-    RawRequestTypedDict,
-    StreamingChoices,
+    RawRequestTypedDict,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    StreamingChoices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     provider_oauth_litellm_params,
+)
+from litellm.types.workload_identity import (  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    ANTHROPIC_WIF_KWARGS_KEYS,
+    OPENAI_WIF_KWARGS_KEYS,
 )
 from litellm.utils import (
     Choices,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
@@ -2441,7 +2449,7 @@ def _complete_fireworks_ai(  # pyright: ignore[reportUnusedFunction]  # see fork
     return response
 
 
-def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -2503,7 +2511,7 @@ def _complete_groq(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     )
 
 
-def _complete_bedrock_mantle(
+def _complete_bedrock_mantle(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -3678,7 +3686,7 @@ def _complete_huggingface(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_compactifai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_compactifai(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -3812,7 +3820,7 @@ def _complete_databricks(ctx: CompletionDispatchContext) -> _CompletionDispatchR
     return response
 
 
-def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_openrouter(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key = ctx.api_key
@@ -4484,7 +4492,7 @@ def _complete_text_completion_inception(  # pyright: ignore[reportUnusedFunction
     return _response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_sagemaker(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_sagemaker(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     custom_prompt_dict: Final = ctx.custom_prompt_dict
     hf_model_name: Final = ctx.hf_model_name
@@ -6182,7 +6190,7 @@ def completion(
     if model is None:  # pyright: ignore[reportUnnecessaryComparison]  # untyped callers can pass None
         raise ValueError("model param not passed in.")
     # validate messages
-    messages = validate_and_fix_openai_messages(
+    messages = validate_and_fix_openai_messages(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         messages=cast(list[object], messages),  # cast-ok: the validator rebuilds the caller's sequence as a list
         model=model,
         request_kwargs=_REQUEST_KWARGS_ADAPTER.validate_python(kwargs),
@@ -6194,7 +6202,7 @@ def completion(
     requested_tool_choice: Final = cast(  # cast-ok: widening an untyped dict to object is always sound  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         object, tool_choice
     )
-    tool_choice = validate_chat_completion_tool_choice(
+    tool_choice = validate_chat_completion_tool_choice(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         tool_choice=cast(dict[str, object] | str | None, tool_choice),  # cast-ok: the validator only reads it
         model=model,
         drop_params=drops_unsupported_params(
@@ -6205,7 +6213,7 @@ def completion(
     stop = validate_openai_optional_params(
         stop=cast(str | list[str] | None, stop)  # cast-ok: the validator checks the caller's untyped stop
     )
-    thinking = validate_and_fix_thinking_param(thinking=thinking)
+    thinking = validate_and_fix_thinking_param(thinking=thinking)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
 
     ######### unpacking kwargs #####################
     args: Final = _completion_arguments(locals())  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
@@ -6286,19 +6294,19 @@ def completion(
     mock_tool_calls: Final = cast(  # cast-ok: read from untyped kwargs
         list[object] | None, kwargs.get("mock_tool_calls", None)
     )
-    mock_timeout: Final = cast(bool | None, kwargs.get("mock_timeout", None))
+    mock_timeout: Final = cast(bool | None, kwargs.get("mock_timeout", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     force_timeout: Final = kwargs.get("force_timeout", 600)  ## deprecated
     logger_fn: Final = cast(  # cast-ok: read from untyped kwargs
         "Callable[..., object] | None", kwargs.get("logger_fn", None)
     )
-    verbose: Final = kwargs.get("verbose", False)
+    verbose: Final = kwargs.get("verbose", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     custom_llm_provider = cast(str | None, kwargs.get("custom_llm_provider", None))  # cast-ok: read from untyped kwargs
-    litellm_logging_obj: Final = kwargs.get("litellm_logging_obj", None)
-    id: Final = kwargs.get("id", None)
+    litellm_logging_obj: Final = kwargs.get("litellm_logging_obj", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    id: Final = kwargs.get("id", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     metadata: Final = cast(dict[str, object] | None, kwargs.get("metadata", None))  # cast-ok: read from untyped kwargs
-    model_info: Final = kwargs.get("model_info", None)
-    proxy_server_request: Final = kwargs.get("proxy_server_request", None)
-    provider_specific_header: Final = cast(
+    model_info: Final = kwargs.get("model_info", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    proxy_server_request: Final = kwargs.get("proxy_server_request", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    provider_specific_header: Final = cast(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         ProviderSpecificHeader | Sequence[ProviderSpecificHeader] | None,
         kwargs.get("provider_specific_header", None),
     )
@@ -6336,8 +6344,8 @@ def completion(
         int | None, kwargs.get("num_retries", None)
     )  ## alt. param for 'max_retries'. Use this to pass retries w/ instructor.
     max_retries = cast(int | None, kwargs.get("max_retries", None))  # cast-ok: read from untyped kwargs
-    cooldown_time: Final = kwargs.get("cooldown_time", None)
-    context_window_fallback_dict: Final = kwargs.get("context_window_fallback_dict", None)
+    cooldown_time: Final = kwargs.get("cooldown_time", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    context_window_fallback_dict: Final = kwargs.get("context_window_fallback_dict", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     organization: Final = cast(str | None, kwargs.get("organization", None))  # cast-ok: read from untyped kwargs
     ### VERIFY SSL ###
     ssl_verify: Final = kwargs.get("ssl_verify", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
@@ -6348,14 +6356,14 @@ def completion(
     output_cost_per_second: Final = kwargs.get("output_cost_per_second", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     cost_per_second: Final = kwargs.get("cost_per_second", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### CUSTOM PROMPT TEMPLATE ###
-    initial_prompt_value: Final = kwargs.get("initial_prompt_value", None)
-    roles: Final = kwargs.get("roles", None)
-    final_prompt_value: Final = kwargs.get("final_prompt_value", None)
-    bos_token: Final = kwargs.get("bos_token", None)
-    eos_token: Final = kwargs.get("eos_token", None)
-    preset_cache_key: Final = kwargs.get("preset_cache_key", None)
+    initial_prompt_value: Final = kwargs.get("initial_prompt_value", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    roles: Final = kwargs.get("roles", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    final_prompt_value: Final = kwargs.get("final_prompt_value", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    bos_token: Final = kwargs.get("bos_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    eos_token: Final = kwargs.get("eos_token", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
+    preset_cache_key: Final = kwargs.get("preset_cache_key", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     hf_model_name: Final = cast(str | None, kwargs.get("hf_model_name", None))  # cast-ok: read from untyped kwargs
-    supports_system_message: Final = kwargs.get("supports_system_message", None)
+    supports_system_message: Final = kwargs.get("supports_system_message", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     base_model: Final = cast(  # cast-ok: read from untyped kwargs
         str | None,
         kwargs.get("base_model", None)
@@ -6369,14 +6377,14 @@ def completion(
     disable_add_transform_inline_image_block: Final = kwargs.get("disable_add_transform_inline_image_block", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### TEXT COMPLETION CALLS ###
     text_completion: Final = cast(bool, kwargs.get("text_completion", False))  # cast-ok: read from untyped kwargs
-    atext_completion: Final = kwargs.get("atext_completion", False)
+    atext_completion: Final = kwargs.get("atext_completion", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### ASYNC CALLS ###
     acompletion: Final = cast(bool, kwargs.get("acompletion", False))  # cast-ok: read from untyped kwargs
-    client: Final = kwargs.get("client", None)
+    client: Final = kwargs.get("client", None)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### Admin Controls ###
     no_log: Final = kwargs.get("no-log", False)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     ### PROMPT MANAGEMENT ###
-    prompt_id: Final = cast(str | None, kwargs.get("prompt_id", None))
+    prompt_id: Final = cast(str | None, kwargs.get("prompt_id", None))  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     prompt_variables: Final = cast(  # cast-ok: read from untyped kwargs
         dict[str, object] | None, kwargs.get("prompt_variables", None)
     )
@@ -6453,7 +6461,7 @@ def completion(
     reasoning_drop_warnings: Final = DeferredReasoningDropWarnings(logger=verbose_logger)  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
     try:
         if base_url is not None:
-            api_base = base_url
+            api_base = base_url  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         is_router_call: Final = any(
             "model_group" in cast("Collection[object]", kwargs.get(k) or ())  # cast-ok: read from untyped kwargs
             for k in ("metadata", "litellm_metadata")
@@ -6584,7 +6592,7 @@ def completion(
             )
 
         if hasattr(model_response, HIDDEN_PARAMS_ATTR):
-            model_response_hidden_params: Final = cast(  # cast-ok: preserve dynamic mapping behavior
+            model_response_hidden_params: Final = cast(  # cast-ok: preserve dynamic mapping behavior  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 dict[str, object], getattr(model_response, HIDDEN_PARAMS_ATTR)
             )
             model_response_hidden_params["custom_llm_provider"] = custom_llm_provider
@@ -6619,9 +6627,9 @@ def completion(
             ),
         )
 
-        provider_config: BaseConfig | None = None
+        provider_config: BaseConfig | None = None  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
         if custom_llm_provider in [provider.value for provider in LlmProviders]:
-            provider_config = ProviderConfigManager.get_provider_chat_config(
+            provider_config = ProviderConfigManager.get_provider_chat_config(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 model=model,
                 provider=LlmProviders(custom_llm_provider),
                 base_model=base_model,
@@ -6811,7 +6819,7 @@ def completion(
             functions_unsupported_model: Final[list[object]] = TypeAdapter(list[object]).validate_python(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 optional_params.pop("functions_unsupported_model")
             )
-            messages = function_call_prompt(
+            messages = function_call_prompt(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 messages=cast(list[dict[str, object]], messages),  # cast-ok: message TypedDicts are plain dicts
                 functions=functions_unsupported_model,
                 model=model,
@@ -7060,7 +7068,7 @@ def completion(
             reasoning_drop_warnings.log_unless_effort_sent(
                 responses_api_bridge.transformation_handler.sent_reasoning_effort(bridge_optional_params)
             )
-            bridged: Final = cast(  # cast-ok: the bridge answers with a response, a stream, or a coroutine of either
+            bridged: Final = cast(  # cast-ok: the bridge answers with a response, a stream, or a coroutine of either  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
                 "Awaitable[_DispatchedAnswer] | _DispatchedAnswer",
                 responses_api_bridge.completion(
                     model=model,
