@@ -13,6 +13,7 @@
                 "tests/e2e/perf",
                 "tests/e2e/logging",
                 "tests/e2e/llm_translation",
+                "tests/e2e/mcp",
                 "litellm/proxy-extras"
             ]
         }
