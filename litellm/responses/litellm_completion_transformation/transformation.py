@@ -175,6 +175,7 @@ from litellm.types.responses.main import (
     OutputText,
     OutputToolSearchCall,
     OutputToolSearchOutput,
+    OutputWebSearchCall,
     build_web_search_call,
     with_requested_web_search_action,
 )

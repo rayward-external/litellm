@@ -289,7 +289,7 @@ from litellm.utils import (
     is_explicitly_disabled_factory,
     mock_completion_streaming_obj,
     mock_stream_tool_calls_chunk,
-    pre_process_non_default_params,
+    pre_process_non_default_params,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
     read_config_args,
     should_run_mock_completion,
     supports_httpx_timeout,
@@ -2486,7 +2486,7 @@ def _complete_text_completion_openai(  # pyright: ignore[reportUnusedFunction]  
     return _response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_sap(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_sap(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2827,7 +2827,7 @@ def _complete_custom_openai(  # pyright: ignore[reportUnusedFunction]  # see for
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
@@ -2881,7 +2881,7 @@ def _complete_replicate(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return model_response
 
 
-def _complete_anthropic(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_anthropic(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     from litellm.llms.claude_subscription import ClaudeCodeSubscriptionClient, subscription_url
 
     subscription: Final = ctx.litellm_params.get("anthropic_auth_type") == "claude_subscription"
@@ -3085,7 +3085,7 @@ def _complete_aleph_alpha(ctx: CompletionDispatchContext) -> _CompletionDispatch
     return model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_maritalk(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     api_key: Final = ctx.api_key
     custom_prompt_dict: Final = ctx.custom_prompt_dict
@@ -3156,7 +3156,7 @@ def _complete_amazon_nova(ctx: CompletionDispatchContext) -> _CompletionDispatch
     )
 
 
-def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base: Final = ctx.api_base
     litellm_params: Final = ctx.litellm_params
     logger_fn: Final = ctx.logger_fn
@@ -3190,7 +3190,7 @@ def _complete_oobabooga(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return model_response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_vertex_ai_beta(
+def _complete_vertex_ai_beta(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     ctx: CompletionDispatchContext,
 ) -> _CompletionDispatchResult:
     acompletion: Final = ctx.acompletion
@@ -4017,7 +4017,7 @@ def _complete_watsonx(ctx: CompletionDispatchContext) -> _CompletionDispatchResu
     )
 
 
-def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     custom_prompt_dict = ctx.custom_prompt_dict
     litellm_params: Final = ctx.litellm_params
     logger_fn: Final = ctx.logger_fn
@@ -4054,7 +4054,7 @@ def _complete_vllm(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
     return model_response
 
 
-def _complete_petals(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_petals(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     api_base = ctx.api_base
     client: Final = _dispatch_client_http(ctx)
     litellm_params: Final = ctx.litellm_params
@@ -4147,7 +4147,7 @@ def _complete_snowflake(ctx: CompletionDispatchContext) -> _CompletionDispatchRe
     return response
 
 
-def _complete_lemonade(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_lemonade(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     acompletion: Final = ctx.acompletion
     api_base: Final = ctx.api_base
     api_key = ctx.api_key
@@ -4320,7 +4320,7 @@ def _complete_custom_providers(  # pyright: ignore[reportUnusedFunction]  # see 
     return response  # pyright: ignore[reportReturnType]  # provider SDK return type is broader than the dispatch contract
 
 
-def _complete_microsoft_365_copilot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_microsoft_365_copilot(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     from litellm.llms.microsoft_365_copilot.chat.handler import acompletion, completion
     from litellm.llms.microsoft_365_copilot.common_utils import as_secret_fields
 

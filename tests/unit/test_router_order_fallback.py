@@ -18,6 +18,7 @@ from openai import AsyncOpenAI
 import litellm
 from litellm import Router
 from litellm.integrations.custom_logger import CustomLogger, Span
+from litellm.litellm_core_utils.routing_common_utils import without_router_only_kwargs
 from litellm.router_utils.prompt_caching_cache import PromptCachingCache
 from litellm.types.llms.openai import AllMessageValues
 from litellm.types.router import RouterRateLimitError

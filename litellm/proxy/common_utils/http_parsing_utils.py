@@ -23,7 +23,6 @@ import meteorjson
 from fastapi import HTTPException, Request, UploadFile, status
 from pydantic import TypeAdapter, ValidationError
 from python_multipart.multipart import parse_options_header
-from starlette._utils import get_route_path
 from starlette.datastructures import FormData
 from starlette.requests import ClientDisconnect, HTTPConnection
 from starlette.routing import get_route_path

@@ -713,9 +713,11 @@ if MCP_AVAILABLE:
 
         is_public: Final = global_mcp_server_manager.is_mcp_server_public(redacted_server.server_id)
         return redacted_server.model_copy(
-            update={
-                "mcp_info": {
-                    **(strip_admin_oauth_url_trust(redacted_server.mcp_info) or {}),
+            update={  # mutable-ok: upstream's own model_copy() kwarg, one-shot build never mutated
+                "mcp_info": {  # mutable-ok: upstream's own nested build, same one-shot use
+                    **(
+                        strip_admin_oauth_url_trust(redacted_server.mcp_info) or {}
+                    ),  # mutable-ok: upstream's own empty-dict fallback
                     "is_public": is_public,
                     "is_public_explicit": is_public and redacted_server.server_id in (litellm.public_mcp_servers or ()),
                 }

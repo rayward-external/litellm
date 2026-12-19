@@ -2135,7 +2135,9 @@ async def pass_through_request(
         # Store logging_obj in data so guardrails can access it
         _parsed_body["litellm_logging_obj"] = logging_obj
 
-        typed_body: Final = cast(dict[str, object], _parsed_body)  # cast-ok: JSON request after client field filtering
+        typed_body: Final = cast(
+            dict[str, object], _parsed_body
+        )  # cast-ok: JSON request after client field filtering  # pyright: ignore[reportUnusedVariable]  # used next line
         _prepare_passthrough_billing(typed_body, general_settings_view())
         is_streaming_pass_through: Final = bool(
             HttpPassThroughEndpointHelpers._update_stream_param_based_on_request_body(
@@ -2143,7 +2145,7 @@ async def pass_through_request(
                 stream=stream,
             )
         )
-        guardrail_body: Final = guardrail_request_data_with_streaming(
+        _guardrail_body: Final = guardrail_request_data_with_streaming(
             typed_body, is_streaming=is_streaming_pass_through
         )
         _parsed_body = _guardrail_body
