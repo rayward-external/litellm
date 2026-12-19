@@ -54,6 +54,13 @@ updates:
     cooldown:
       default-days: 7
 
+  - package-ecosystem: "npm"
+    directory: "/tests/e2e/copilot"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: "cargo"
     directory: "/litellm/rust"
     schedule:

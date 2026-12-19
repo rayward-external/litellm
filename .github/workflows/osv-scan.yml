@@ -47,4 +47,5 @@ jobs:
             -L litellm/rust/Cargo.lock \
             -L tests/e2e/ui/package-lock.json \
             -L tests/e2e/codex/package-lock.json \
+            -L tests/e2e/copilot/package-lock.json \
             -L litellm/deploy/terraform/provider/go.mod
