@@ -1907,7 +1907,7 @@ async def _opaque_passthrough_response(
     )
 
 
-def _prepare_passthrough_billing(
+def prepare_passthrough_billing(
     body: dict[str, object],  # mutable-ok: guardrails write charges into this request
     settings: Mapping[str, object],
 ) -> None:
@@ -2135,18 +2135,16 @@ async def pass_through_request(
         # Store logging_obj in data so guardrails can access it
         _parsed_body["litellm_logging_obj"] = logging_obj
 
-        typed_body: Final = cast(
-            dict[str, object], _parsed_body
-        )  # cast-ok: JSON request after client field filtering  # pyright: ignore[reportUnusedVariable]  # used next line
-        _prepare_passthrough_billing(typed_body, general_settings_view())
-        is_streaming_pass_through: Final = bool(
+        _typed_body: Final = cast(dict[str, object], _parsed_body)  # cast-ok: JSON request after client field filtering
+        prepare_passthrough_billing(_typed_body, general_settings_view())
+        _is_streaming_pass_through: Final = bool(
             HttpPassThroughEndpointHelpers._update_stream_param_based_on_request_body(
                 parsed_body=_parsed_body,
                 stream=stream,
             )
         )
         _guardrail_body: Final = guardrail_request_data_with_streaming(
-            typed_body, is_streaming=is_streaming_pass_through
+            _typed_body, is_streaming=_is_streaming_pass_through
         )
         _parsed_body = _guardrail_body
 
