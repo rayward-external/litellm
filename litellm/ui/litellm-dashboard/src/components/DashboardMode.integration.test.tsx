@@ -42,6 +42,7 @@ import AddAutoRouterTab from "./add_model/add_auto_router_tab";
 import { Providers } from "./provider_info_helpers";
 import SearchToolSelector from "./search_tools/SearchToolSelector";
 import { Toaster } from "./ui/sonner";
+import { toast } from "@/lib/toast";
 
 vi.unmock("@/lib/toast");
 vi.unmock("@/app/(dashboard)/hooks/useAuthorized");
@@ -371,6 +372,7 @@ function overrideResponse(
 }
 
 afterEach(() => {
+  toast.dismiss();
   sessionStorage.clear();
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -548,7 +550,7 @@ describe("control plane dashboard mode", () => {
     for (let step = 0; step < 3; step++) {
       await userEvent.click(await screen.findByRole("button", { name: /^Next/ }));
     }
-    await userEvent.click(screen.getByRole("button", { name: /^Create Agent/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Create Agent/ }));
     await waitFor(() =>
       expect(
         fetcher.mock.calls.some(([url, init]) => url.endsWith("/east/proxy/v1/agents") && init?.method === "POST"),
@@ -571,7 +573,7 @@ describe("control plane dashboard mode", () => {
     await signIn("team-key-bulk");
 
     const picker = screen.getByRole("combobox", { name: "Dashboard mode" });
-    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(await screen.findByRole("button", { name: "Actions", expanded: false }));
     await user.click(await screen.findByRole("menuitem", { name: "Block" }));
     await user.click(screen.getByRole("button", { name: "Apply to 2 keys" }));
     const writes = () => fetcher.mock.calls.filter(([url]) => url.endsWith("/proxy/key/block"));
@@ -668,8 +670,8 @@ describe("control plane dashboard mode", () => {
 
     expect(screen.getByRole("tab", { name: "Pass-Through Endpoints" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("tab", { name: "Deployed Models" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("button", { name: "Settings" }));
-    expect(screen.getByRole("menuitemradio", { name: "Model Retry Settings" })).toHaveAttribute(
+    await user.click(await screen.findByRole("button", { name: "Settings", expanded: false }));
+    expect(await screen.findByRole("menuitemradio", { name: "Model Retry Settings" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -736,7 +738,7 @@ describe("control plane dashboard mode", () => {
     overrideResponse(fetcher, "/dataplanes/west" + path, () => Response.json({ updated_users: [] }));
     await signIn("bulk-members");
     const emails = Array.from({ length: 120 }, (_, index) => `member${index}@example.com`);
-    fireEvent.change(screen.getByLabelText("Email addresses"), { target: { value: emails.join("\n") } });
+    fireEvent.change(await screen.findByLabelText("Email addresses"), { target: { value: emails.join("\n") } });
     fireEvent.click(screen.getByRole("button", { name: "Add 120 members" }));
     const requests = () => fetcher.mock.calls.filter(([url]) => url.endsWith(path)).map(([url]) => url);
     await waitFor(() => expect(requests()).toEqual([prefix + "/dataplanes/east" + path]));
