@@ -21,6 +21,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from botocore.awsrequest import AWSPreparedRequest, AWSRequest
 from botocore.auth import SigV4Auth
+from botocore.config import Config
 from botocore.credentials import Credentials
 from botocore.exceptions import ClientError, NoCredentialsError
 
@@ -45,6 +46,25 @@ from tests._vcr_conftest_common import install_live_call_probe, record_vcr_outco
 # Global variable for the base_aws_llm.py file path
 
 BASE_AWS_LLM_PATH = os.path.join(os.path.dirname(__file__), "../../../../litellm/llms/bedrock/base_aws_llm.py")
+
+
+class _BoundedStsConfig:
+    """Equal to the botocore ``Config`` every credential-fetch STS client must carry: short connect/read
+    timeouts and few retries, so an unreachable STS endpoint cannot hold a credential lock for minutes."""
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, Config)
+            and other.connect_timeout == 5
+            and other.read_timeout == 10
+            and other.retries == {"max_attempts": 2, "mode": "standard"}
+        )
+
+    def __repr__(self) -> str:
+        return "Config(connect_timeout=5, read_timeout=10, retries={'max_attempts': 2, 'mode': 'standard'})"
+
+
+BOUNDED_STS_CONFIG: Final = _BoundedStsConfig()
 
 
 @pytest.fixture(autouse=True)
@@ -1107,6 +1127,78 @@ def test_concurrent_cold_cache_calls_for_one_identity_make_a_single_sts_call():
     assert len(calling_threads) == 1
 
 
+def test_waiter_behind_a_stuck_credential_fetch_fails_fast_with_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request queued behind another request's stuck fetch of the same credential gives up after the
+    bounded lock wait instead of parking its worker thread until that fetch ends."""
+    from litellm.llms.bedrock import base_aws_llm as base_aws_llm_module
+
+    monkeypatch.setattr(base_aws_llm_module, "_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS", 0.2)
+    base_aws_llm = BaseAWSLLM()
+    credential_args = {"aws_role_name": "arn:aws:iam::123456789012:role/StuckFetchRole", "aws_session_name": "s1"}
+    fetched_credentials = MagicMock()
+    fetch_started = threading.Event()
+    release_fetch = threading.Event()
+
+    def stuck_fetcher() -> tuple[MagicMock, int]:
+        fetch_started.set()
+        assert release_fetch.wait(timeout=10)
+        return fetched_credentials, 60
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        holder = pool.submit(base_aws_llm._get_or_set_cached_credentials, credential_args, stuck_fetcher)
+        assert fetch_started.wait(timeout=5)
+
+        waiter_fetcher = MagicMock()
+        started = time.monotonic()
+        with pytest.raises(AwsAuthError) as exc_info:
+            base_aws_llm._get_or_set_cached_credentials(credential_args, waiter_fetcher)
+        waited = time.monotonic() - started
+
+        assert exc_info.value.status_code == 503
+        assert "credential fetch" in exc_info.value.message
+        assert waited < 1.0
+        waiter_fetcher.assert_not_called()
+
+        release_fetch.set()
+        assert holder.result(timeout=5) is fetched_credentials
+
+    later_fetcher = MagicMock()
+    assert base_aws_llm._get_or_set_cached_credentials(credential_args, later_fetcher) is fetched_credentials
+    later_fetcher.assert_not_called()
+
+
+def test_credential_lock_is_released_when_the_fetch_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    from litellm.llms.bedrock import base_aws_llm as base_aws_llm_module
+
+    monkeypatch.setattr(base_aws_llm_module, "_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS", 0.2)
+    base_aws_llm = BaseAWSLLM()
+    credential_args = {"aws_role_name": "arn:aws:iam::123456789012:role/FailingFetchRole", "aws_session_name": "s1"}
+
+    with pytest.raises(RuntimeError, match="sts unreachable"):
+        base_aws_llm._get_or_set_cached_credentials(credential_args, MagicMock(side_effect=RuntimeError("sts unreachable")))
+
+    # Same thread, non-reentrant lock: a lock leaked by the failed fetch would surface here as the 503.
+    fetched_credentials = MagicMock()
+    assert (
+        base_aws_llm._get_or_set_cached_credentials(credential_args, MagicMock(return_value=(fetched_credentials, 60)))
+        is fetched_credentials
+    )
+
+
+def test_sts_client_built_from_the_kwargs_carries_the_bounded_timeouts() -> None:
+    """The bounds reach a real botocore client, not just the kwargs dict. Building a client makes no call."""
+    with patch.dict(os.environ, {}, clear=True):
+        sts_client_kwargs = BaseAWSLLM()._build_sts_client_kwargs(aws_region_name="us-east-1")
+        sts_client = boto3.client(
+            "sts", aws_access_key_id="AKIAEXAMPLE", aws_secret_access_key="example-secret", **sts_client_kwargs
+        )
+
+    assert sts_client.meta.config.connect_timeout == 5
+    assert sts_client.meta.config.read_timeout == 10
+    # botocore's client-config max_attempts counts retries: 2 retries is 3 attempts in all.
+    assert sts_client.meta.config.retries == {"mode": "standard", "total_max_attempts": 3}
+
+
 def test_ambient_identity_matching_target_role_is_cached_without_repeating_the_probe():
     """The skip-AssumeRole branch caches too, so GetCallerIdentity stops running per request."""
     base_aws_llm = BaseAWSLLM()
@@ -1199,10 +1291,10 @@ def test_different_roles_without_session_names_should_not_share_cache():
 @pytest.mark.parametrize(
     "role_kwargs,expected_client_kwargs",
     [
-        ({}, {"verify": True}),
+        ({}, {"verify": True, "config": BOUNDED_STS_CONFIG}),
         (
             {"aws_region_name": "us-east-1"},
-            {"verify": True, "region_name": "us-east-1"},
+            {"verify": True, "config": BOUNDED_STS_CONFIG, "region_name": "us-east-1"},
         ),
         (
             {"aws_sts_endpoint": "https://sts.eu-west-1.amazonaws.com"},
@@ -1210,6 +1302,7 @@ def test_different_roles_without_session_names_should_not_share_cache():
                 "endpoint_url": "https://sts.eu-west-1.amazonaws.com",
                 "region_name": "eu-west-1",
                 "verify": True,
+                "config": BOUNDED_STS_CONFIG,
             },
         ),
     ],
@@ -1381,13 +1474,10 @@ def test_resolve_sts_region(env, aws_sts_endpoint, expected_region):
 def test_build_sts_client_kwargs(env, aws_sts_endpoint, ssl_verify, expected):
     base_aws_llm = BaseAWSLLM()
     with patch.dict(os.environ, env, clear=True):
-        assert (
-            base_aws_llm._build_sts_client_kwargs(
-                aws_sts_endpoint=aws_sts_endpoint,
-                ssl_verify=ssl_verify,
-            )
-            == expected
-        )
+        assert base_aws_llm._build_sts_client_kwargs(
+            aws_sts_endpoint=aws_sts_endpoint,
+            ssl_verify=ssl_verify,
+        ) == {**expected, "config": BOUNDED_STS_CONFIG}
 
 
 @pytest.mark.parametrize(
@@ -1428,11 +1518,13 @@ def test_build_sts_client_kwargs_configured_region_fallback() -> None:
     with patch.dict(os.environ, {}, clear=True):
         assert base_aws_llm._build_sts_client_kwargs(aws_region_name="cn-north-1") == {
             "verify": True,
+            "config": BOUNDED_STS_CONFIG,
             "region_name": "cn-north-1",
         }
     with patch.dict(os.environ, {"AWS_REGION": "eu-west-1"}, clear=True):
         assert base_aws_llm._build_sts_client_kwargs(aws_region_name="cn-north-1") == {
             "verify": True,
+            "config": BOUNDED_STS_CONFIG,
             "region_name": "eu-west-1",
         }
 
@@ -1469,6 +1561,7 @@ def test_assume_role_sts_client_uses_configured_cn_region() -> None:
                 "sts",
                 region_name="cn-north-1",
                 verify=True,
+                config=BOUNDED_STS_CONFIG,
             )
             assert credentials.access_key == "assumed-access-key"
             assert credentials.secret_key == "assumed-secret-key"
@@ -1565,6 +1658,7 @@ def test_irsa_cross_account_sts_client_uses_resolved_region():
                     assert call.args == ("sts",)
                     assert call.kwargs["region_name"] == "eu-west-1"
                     assert call.kwargs["verify"] is True
+                    assert call.kwargs["config"] == BOUNDED_STS_CONFIG
     finally:
         os.unlink(token_file)
 
@@ -1599,6 +1693,7 @@ def test_web_identity_token_sts_client_uses_build_sts_client_kwargs():
                 mock_boto3_client.assert_called_once_with(
                     "sts",
                     verify=True,
+                    config=BOUNDED_STS_CONFIG,
                     endpoint_url="https://sts.eu-west-1.amazonaws.com",
                     region_name="eu-west-1",
                 )
@@ -1636,6 +1731,7 @@ def test_sts_uses_workload_region_not_bedrock_region():
                 "sts",
                 region_name="eu-west-1",
                 verify=True,
+                config=BOUNDED_STS_CONFIG,
             )
 
 
@@ -1684,6 +1780,7 @@ def test_sts_endpoint_region_matches_bedrock_region_param():
                 endpoint_url="https://sts.eu-west-1.amazonaws.com",
                 region_name="eu-west-1",
                 verify=True,
+                config=BOUNDED_STS_CONFIG,
             )
 
 
@@ -1697,6 +1794,7 @@ def test_sts_endpoint_region_matches_bedrock_region_param():
                 "aws_secret_access_key": "explicit-secret-key",
                 "aws_session_token": "assumed-session-token",
                 "verify": True,
+                "config": BOUNDED_STS_CONFIG,
             },
         ),
         (
@@ -1706,6 +1804,7 @@ def test_sts_endpoint_region_matches_bedrock_region_param():
                 "aws_secret_access_key": "explicit-secret-key",
                 "aws_session_token": "assumed-session-token",
                 "verify": True,
+                "config": BOUNDED_STS_CONFIG,
                 "region_name": "us-east-1",
             },
         ),
@@ -1718,6 +1817,7 @@ def test_sts_endpoint_region_matches_bedrock_region_param():
                 "aws_secret_access_key": "explicit-secret-key",
                 "aws_session_token": "assumed-session-token",
                 "verify": True,
+                "config": BOUNDED_STS_CONFIG,
             },
         ),
     ],
@@ -1814,6 +1914,7 @@ def test_partial_credentials_still_use_ambient():
                 aws_secret_access_key=None,
                 aws_session_token=None,
                 verify=True,
+                config=BOUNDED_STS_CONFIG,
             )
 
             # Should still call assume_role
@@ -1862,7 +1963,7 @@ def test_cross_account_role_assumption():
             )
 
             # Should use ambient credentials
-            mock_boto3_client.assert_called_once_with("sts", verify=True)
+            mock_boto3_client.assert_called_once_with("sts", verify=True, config=BOUNDED_STS_CONFIG)
 
             # Should call assume_role with cross-account role
             mock_sts_client.assume_role.assert_called_once_with(
@@ -3043,7 +3144,9 @@ def test_is_already_running_as_role_ssl_verify_passed():
                     "arn:aws:iam::123456789012:role/MyRole",
                     ssl_verify="/path/to/ca-bundle.crt",
                 )
-                mock_boto3_client.assert_called_once_with("sts", verify="/path/to/ca-bundle.crt")
+                mock_boto3_client.assert_called_once_with(
+                    "sts", verify="/path/to/ca-bundle.crt", config=BOUNDED_STS_CONFIG
+                )
 
 
 # ---------------------------------------------------------------------------

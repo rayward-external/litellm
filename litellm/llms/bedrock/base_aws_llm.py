@@ -51,6 +51,7 @@ from litellm.types.llms.bedrock import AWS_AUTH_PARAM_KEYS, AwsAuthParams, AwsSe
 if TYPE_CHECKING:
     from botocore.auth import SigV4Auth
     from botocore.awsrequest import AWSPreparedRequest
+    from botocore.config import Config
     from botocore.credentials import Credentials
     from types_boto3_sts.type_defs import AssumeRoleResponseTypeDef
 else:
@@ -69,6 +70,30 @@ _STS_REGION_FROM_ENDPOINT_PATTERN: Final = re.compile(
 )
 
 SIGV4_COMPUTED_HEADERS: Final = frozenset({"authorization", "x-amz-date", "x-amz-security-token", "date"})
+
+# Bounds for every STS client built to fetch credentials. botocore's defaults (60 s connect, 60 s read,
+# legacy retries) let one unreachable STS endpoint hold a credential-fetch lock, and the worker thread
+# running it, for about five minutes per fetch.
+_STS_CONNECT_TIMEOUT_SECONDS: Final = 5
+_STS_READ_TIMEOUT_SECONDS: Final = 10
+_STS_MAX_RETRY_ATTEMPTS: Final = 2
+
+# How long a request waits on a credential-fetch lock held by another request before failing with a 503.
+_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS: Final = 30.0
+
+
+def _sts_client_config() -> "Config":
+    """Bound STS connect time, read time and retries for one client. Built per call because botocore
+    rewrites the ``retries`` dict in place when it creates a client (``max_attempts`` counts retries, so
+    this allows three attempts in all)."""
+    from botocore.config import Config
+
+    return Config(
+        connect_timeout=_STS_CONNECT_TIMEOUT_SECONDS,
+        read_timeout=_STS_READ_TIMEOUT_SECONDS,
+        retries={"max_attempts": _STS_MAX_RETRY_ATTEMPTS, "mode": "standard"},
+    )
+
 
 _AWS_SESSION_TAGS_ADAPTER: Final[TypeAdapter[tuple[AwsSessionTag, ...]]] = TypeAdapter(tuple[AwsSessionTag, ...])
 _AWS_REQUEST_PARAMS: Final = TypeAdapter(Mapping[str, object])
@@ -96,6 +121,7 @@ class _AssumeRoleParams(TypedDict):
 
 class _StsClientKwargs(TypedDict):
     verify: ReadOnly[bool | str]
+    config: ReadOnly["Config"]
     endpoint_url: ReadOnly[NotRequired[str]]
     region_name: ReadOnly[NotRequired[str]]
 
@@ -288,13 +314,26 @@ class BaseAWSLLM(SignsRequestsWithAWS):
         refresh state must not span logical sessions.
         """
         cache_key: Final = self.get_cache_key(credential_args)
-        with self._credential_fetch_locks[hash(cache_key) % len(self._credential_fetch_locks)]:
+        lock: Final = self._credential_fetch_locks[hash(cache_key) % len(self._credential_fetch_locks)]
+        # Bounded wait: callers run on a small shared thread pool, so an unbounded wait behind a stuck
+        # fetch would starve every other request on the instance, not just this credential's.
+        if not lock.acquire(timeout=_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS):
+            raise AwsAuthError(
+                status_code=503,
+                message=(
+                    f"Timed out after {_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS:g}s waiting for another request's "
+                    "AWS credential fetch to finish."
+                ),
+            )
+        try:
             _cached: Final = self.iam_cache.get_cache(cache_key)
             if _cached:
                 return _cached
             credentials, ttl = credential_fetcher()
             self.iam_cache.set_cache(cache_key, credentials, ttl=ttl)
             return credentials
+        finally:
+            lock.release()
 
     @staticmethod
     def _is_auth_with_web_identity_token(
@@ -876,15 +915,16 @@ class BaseAWSLLM(SignsRequestsWithAWS):
     ) -> _StsClientKwargs:
         """STS client kwargs with aligned endpoint_url and region_name (SigV4)."""
         verify: Final = self._get_ssl_verify(ssl_verify)
+        config: Final = _sts_client_config()
         match (aws_sts_endpoint, self._resolve_sts_region(aws_sts_endpoint, aws_region_name)):
             case (None, None):
-                return _StsClientKwargs(verify=verify)
+                return _StsClientKwargs(verify=verify, config=config)
             case (None, region):
-                return _StsClientKwargs(verify=verify, region_name=region)
+                return _StsClientKwargs(verify=verify, config=config, region_name=region)
             case (endpoint, None):
-                return _StsClientKwargs(verify=verify, endpoint_url=endpoint)
+                return _StsClientKwargs(verify=verify, config=config, endpoint_url=endpoint)
             case (endpoint, region):
-                return _StsClientKwargs(verify=verify, endpoint_url=endpoint, region_name=region)
+                return _StsClientKwargs(verify=verify, config=config, endpoint_url=endpoint, region_name=region)
 
     def get_aws_region_name_for_non_llm_api_calls(
         self,
@@ -990,7 +1030,9 @@ class BaseAWSLLM(SignsRequestsWithAWS):
             import boto3
 
             with tracer.trace("boto3.client(sts).get_caller_identity"):
-                sts_client: Final = boto3.client("sts", verify=self._get_ssl_verify(ssl_verify))
+                sts_client: Final = boto3.client(
+                    "sts", verify=self._get_ssl_verify(ssl_verify), config=_sts_client_config()
+                )
                 identity: Final = sts_client.get_caller_identity()
                 caller_arn: Final = identity.get("Arn", "")
 
