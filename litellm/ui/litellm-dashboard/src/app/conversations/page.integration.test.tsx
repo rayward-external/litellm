@@ -136,7 +136,7 @@ it.each([
     </StrictMode>,
   );
   expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href");
-  fireEvent.click(await screen.findByRole("button", { name: "Conversation backend" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Conversation backend", expanded: false }));
   const option = await screen.findByRole("menuitemradio", { name: new RegExp(backend) });
   if (model.model) expect(within(option).getByRole("img")).toHaveAttribute("src", expect.stringContaining("openai"));
   fireEvent.click(option);
