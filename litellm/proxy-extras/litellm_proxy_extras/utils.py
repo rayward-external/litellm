@@ -1501,7 +1501,10 @@ class ProxyExtrasDBManager:
         False fails the database setup, since without the triggers a recreated
         owner with the same ID can read the deleted owner's notes."""
         migration: Final = (
-            Path(ProxyExtrasDBManager._get_prisma_dir()) / "migrations" / MEMORY_OWNER_DELETION_MIGRATION / "migration.sql"
+            Path(ProxyExtrasDBManager._get_prisma_dir())
+            / "migrations"
+            / MEMORY_OWNER_DELETION_MIGRATION
+            / "migration.sql"
         )
         if not migration.is_file():
             logger.error(

@@ -360,14 +360,7 @@ async def _upsert_metrics_row(prisma_client: PrismaClient, key: _MetricsKey, agg
                 "latency_count": {"increment": int(agg["latency_count"])},
             },
         },
-        "update": {
-            "requests_evaluated": {"increment": n},
-            "passed_count": {"increment": passed},
-            "blocked_count": {"increment": blocked},
-            "flagged_count": {"increment": flagged},
-        },
-    }
-    await DailyGuardrailMetricsRepository(prisma_client).table.upsert(where=where, data=data)
+    )
 
 
 async def process_spend_logs_guardrail_usage(

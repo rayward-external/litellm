@@ -659,7 +659,11 @@ class HostModelInfo:
         custom_llm_provider: Final = deployment.litellm_params.custom_llm_provider if deployment is not None else None
         call: Final = self._core_handle().deployment_model_info(model_id, wire.to_wire(model_name))
         answer: Final = partial(
-            self._answer_model_info_lookup, wire=wire, model=model_name, ignore_unreadable_mode=ignore_unreadable_mode
+            self._deployment_model_info_lookup,
+            wire=wire,
+            model_name=model_name,
+            custom_llm_provider=custom_llm_provider,
+            ignore_unreadable_mode=ignore_unreadable_mode,
         )
         done: Final = _drive_model_info(call, answer)
         return wire.from_wire(done["info"])  # pyright: ignore[reportReturnType]  # the merged map, as the core builds it
@@ -671,6 +675,7 @@ class HostModelInfo:
         wire: "_Wire",
         model_name: str,
         custom_llm_provider: str | None,
+        ignore_unreadable_mode: bool = False,
     ) -> object:
         """``_core_get_deployment_model_info``'s own lookup answer: the deployment's litellm model-name row is
         asked with this deployment's custom_llm_provider, so a bare name colliding with an unrelated provider's
@@ -679,7 +684,7 @@ class HostModelInfo:
         this deployment's provider -- and every other lookup kind are answered the ordinary way."""
         if step["lookup"] == "model_info" and not step["exact"] and wire.from_wire(step["model"]) == model_name:
             return self._model_info_row(step["model"], wire, step, custom_llm_provider=custom_llm_provider)
-        return self._answer_model_info_lookup(step, wire, model_name)
+        return self._answer_model_info_lookup(step, wire, model_name, ignore_unreadable_mode=ignore_unreadable_mode)
 
     def _routed_wildcard_model(self, deployment_id: object, team_id: object, received_model_name: str) -> str | None:
         team_router: Final = self._core_team_pattern_routers.get(team_id) if isinstance(team_id, str) else None

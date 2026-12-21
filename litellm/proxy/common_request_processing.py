@@ -6679,6 +6679,7 @@ class ProxyBaseLLMRequestProcessing:
         answer_status: Callable[[Exception], Exception] | None = None,
         serialize_refusal_after_output: bool = False,
         serialize_passthrough_block: Callable[[ModifyResponseException], Iterable[str]] | None = None,
+        upstream_stream_monitor: UpstreamStreamMonitor | None = None,
     ) -> AsyncGenerator[str, None]:
         """
         Shared streaming data generator: runs proxy iterator hook, per-chunk hook,
@@ -6936,6 +6937,7 @@ class ProxyBaseLLMRequestProcessing:
                 answer_status=with_answered_status,
                 serialize_refusal_after_output=True,
                 serialize_passthrough_block=_anthropic_passthrough_block_frames,
+                upstream_stream_monitor=upstream_stream_monitor,
             ),
             ping_interval_seconds=keepalive_ping_interval_seconds,
             max_upstream_idle_seconds=litellm.stream_max_upstream_idle_seconds,
