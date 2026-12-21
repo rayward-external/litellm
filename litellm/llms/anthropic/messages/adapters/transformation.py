@@ -16,10 +16,14 @@ from litellm.litellm_core_utils.core_helpers import (
     normalize_drop_params,
     require_attributes,
 )
+from litellm.litellm_core_utils.get_model_cost_map import GetModelCostMap
 from litellm.litellm_core_utils.hidden_params import fireworks_provider_headers_hidden_params, get_hidden_params
 from litellm.litellm_core_utils.tool_fields import truncate_tool_name
 from litellm.llms.anthropic.chat.transformation import AnthropicConfig, openai_service_tier
-from litellm.llms.anthropic.common_utils import system_without_claude_code_billing_header
+from litellm.llms.anthropic.common_utils import (
+    claude_code_billing_header_text,
+    system_without_claude_code_billing_header,
+)
 from litellm.llms.anthropic.messages.convertible_blocks import tool_result_text_part
 from litellm.llms.anthropic.messages.deferred_tools import is_deferred, routed_deferred_tools_mode
 from litellm.llms.anthropic.messages.utils import (
@@ -278,20 +282,47 @@ class _CarriesUsage(Protocol):
     def usage(self) -> Usage: ...
 
 
-def target_keeps_claude_code_billing_header(model: str | None, custom_llm_provider: str | None) -> bool:
-    return (
-        custom_llm_provider == "bedrock"
-        and model is not None
-        and get_bedrock_base_model(model).startswith("anthropic.claude")
+def target_keeps_claude_code_billing_header(
+    model: str | None, custom_llm_provider: str | None, base_model: str | None = None
+) -> bool:
+    if custom_llm_provider != "bedrock" or model is None:
+        return False
+    names_no_model: Final = is_bedrock_application_inference_profile_arn(model)
+    if names_no_model and base_model is None:
+        return True
+    capability_model: Final = get_bedrock_base_model(bedrock_capability_model(model, base_model))
+    return capability_model.startswith("anthropic.claude") or (
+        names_no_model and _cost_map_lists_as_anthropic(capability_model)
     )
 
 
+def _cost_map_lists_as_anthropic(base_model: str) -> bool:
+    entry: Final = GetModelCostMap.loaded_model_cost_map().get(base_model.removeprefix("anthropic/"))
+    return entry is not None and entry.get("litellm_provider") == "anthropic"
+
+
+def _billing_header_as_own_block(system: str, *, only_claude_code_fields: bool) -> str | Sequence[object]:
+    """Bedrock drops a whole text block that starts with the billing header, so the instructions need their own."""
+    header: Final = claude_code_billing_header_text(system, only_claude_code_fields=only_claude_code_fields)
+    instructions: Final = system.partition("\n")[2]
+    if header is None or not instructions:
+        return system
+    return [{"type": "text", "text": header}, {"type": "text", "text": instructions}]
+
+
 def _system_sent_to_target(
-    system: object, model: str, custom_llm_provider: str | None, *, only_claude_code_fields: bool = False
+    system: object,
+    model: str,
+    custom_llm_provider: str | None,
+    base_model: str | None,
+    *,
+    only_claude_code_fields: bool = False,
 ) -> str | Sequence[object] | None:
-    if not target_keeps_claude_code_billing_header(model, custom_llm_provider):
+    if not target_keeps_claude_code_billing_header(model, custom_llm_provider, base_model):
         return system_without_claude_code_billing_header(system, only_claude_code_fields=only_claude_code_fields)
-    return system if isinstance(system, str) else as_object_list(system)
+    if isinstance(system, str):
+        return _billing_header_as_own_block(system, only_claude_code_fields=only_claude_code_fields)
+    return as_object_list(system)
 
 
 def target_supports_mid_conversation_system(model: str | None, custom_llm_provider: str | None) -> bool:
@@ -1150,6 +1181,7 @@ class LiteLLMAnthropicMessagesAdapter:
         new_messages: list[AllMessageValues],
         anthropic_message_request: AnthropicMessagesRequest,
         custom_llm_provider: str | None,
+        base_model: str | None = None,
     ) -> None:
         """Add system message to messages list if present in request."""
         if "system" not in anthropic_message_request:
@@ -1158,6 +1190,7 @@ class LiteLLMAnthropicMessagesAdapter:
             anthropic_message_request["system"],
             anthropic_message_request["model"],
             custom_llm_provider,
+            base_model,
             only_claude_code_fields=self.only_claude_code_billing_fields,
         )
         if not system_content:
@@ -1775,7 +1808,9 @@ class LiteLLMAnthropicMessagesAdapter:
             ),
         )
         ## ADD SYSTEM MESSAGE TO MESSAGES
-        self._add_system_message_to_messages(new_messages, anthropic_message_request, custom_llm_provider)
+        self._add_system_message_to_messages(
+            new_messages, anthropic_message_request, custom_llm_provider, deployment_base_model(deployment_model_info)
+        )
         new_kwargs["messages"] = new_messages
         ## CONVERT STOP_SEQUENCES
         self._translate_stop_sequences_to_openai(
