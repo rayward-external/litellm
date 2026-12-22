@@ -269,10 +269,7 @@ id = "GHSA-v94f-35v7-v735"
 ignoreUntil = 2027-02-01
 reason = "Same cause as GHSA-c3cf-rq9c-2hg9: docutils is held below 0.23.1 by sphinx's docutils cap and reaches the lock only through numpydoc in the utils extra, which the proxy image does not install. Remove with that entry once docutils is locked at 0.23.1"
 
-[[PackageOverrides]]
-name = "pillow"
-version = "13.0.0"
-ecosystem = "PyPI"
-vulnerability.ignore = true
-effectiveUntil = 2027-02-01
-reason = "GHSA-rr9w-vmjp-9cg9 has no patched release, and 13.0.0 is the newest pillow on PyPI. pillow reaches the lock only through matplotlib via mlflow in the mlflow extra, which the proxy image's uv sync does not install (uv export of the shipped extras and group has no pillow, matplotlib or mlflow). Re-check PyPI for a release newer than 13.0.0 and bump the lock if one fixes it; remove once a fixed pillow is locked"
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-02-01
+reason = "No patched pillow release exists, and 13.0.0 is the newest on PyPI. The advisory range (<= 13.0.0) covers both locked pillow versions, so it is recorded by id. pillow reaches the lock only through matplotlib via mlflow in the mlflow extra, which the proxy image's uv sync does not install (uv export of the shipped extras and group has no pillow, matplotlib or mlflow). Re-check PyPI for a release newer than 13.0.0 and bump the lock if one fixes it; remove once a fixed pillow is locked"
