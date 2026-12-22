@@ -772,9 +772,10 @@ class HostModelInfo:
         custom_llm_provider: Final = deployment.litellm_params.custom_llm_provider if deployment is not None else None
         call: Final = self._core_handle().deployment_model_info(model_id, wire.to_wire(model_name))
         answer: Final = partial(
-            self._answer_model_info_lookup,
+            self._deployment_model_info_lookup,
             wire=wire,
-            model=model_name,
+            model_name=model_name,
+            custom_llm_provider=custom_llm_provider,
             provider_base_model_row=provider_base_model_row,
             ignore_unreadable_mode=ignore_unreadable_mode,
         )
@@ -788,6 +789,7 @@ class HostModelInfo:
         wire: "_Wire",
         model_name: str,
         custom_llm_provider: str | None,
+        provider_base_model_row: Mapping[str, str] = MappingProxyType({}),
         ignore_unreadable_mode: bool = False,
     ) -> object:
         """``_core_get_deployment_model_info``'s own lookup answer: the deployment's litellm model-name row is
@@ -796,8 +798,19 @@ class HostModelInfo:
         resolves to the right one. The base-model row -- a different, user-configured model that need not share
         this deployment's provider -- and every other lookup kind are answered the ordinary way."""
         if step["lookup"] == "model_info" and not step["exact"] and wire.from_wire(step["model"]) == model_name:
-            return self._model_info_row(step["model"], wire, step, custom_llm_provider=custom_llm_provider)
-        return self._answer_model_info_lookup(step, wire, model_name, ignore_unreadable_mode=ignore_unreadable_mode)
+            return self._model_info_row(
+                provider_base_model_row.get(model_name, model_name),
+                wire,
+                step,
+                custom_llm_provider=custom_llm_provider,
+            )
+        return self._answer_model_info_lookup(
+            step,
+            wire,
+            model_name,
+            provider_base_model_row=provider_base_model_row,
+            ignore_unreadable_mode=ignore_unreadable_mode,
+        )
 
     def _routed_wildcard_model(self, deployment_id: object, team_id: object, received_model_name: str) -> str | None:
         team_router: Final = self._core_team_pattern_routers.get(team_id) if isinstance(team_id, str) else None

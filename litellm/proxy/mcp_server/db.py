@@ -2853,7 +2853,7 @@ async def set_mcp_server_pinned_tools(
     updated: Final = await _db_update_mcp_server_row(
         prisma_client,
         server_id,
-        {"pinned_tools": safe_dumps(snapshot), "updated_by": touched_by},
+        {"pinned_tools": safe_dumps(snapshot), "updated_by": touched_by},  # mutable-ok: prisma update payload
         audit,
     )
     table: Final = LiteLLM_MCPServerTable.model_validate(updated.model_dump())

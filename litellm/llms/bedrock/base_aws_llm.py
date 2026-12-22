@@ -73,6 +73,30 @@ SIGV4_COMPUTED_HEADERS: Final = frozenset({"authorization", "x-amz-date", "x-amz
 
 _LONG_TERM_ACCESS_KEY_ID_PREFIX: Final = "AKIA"
 
+# Bounds for every STS client built to fetch credentials. botocore's defaults (60 s connect, 60 s read,
+# legacy retries) let one unreachable STS endpoint hold a credential-fetch lock, and the worker thread
+# running it, for about five minutes per fetch.
+_STS_CONNECT_TIMEOUT_SECONDS: Final = 5
+_STS_READ_TIMEOUT_SECONDS: Final = 10
+_STS_MAX_RETRY_ATTEMPTS: Final = 2
+
+# How long a request waits on a credential-fetch lock held by another request before failing with a 503.
+_CREDENTIAL_FETCH_LOCK_TIMEOUT_SECONDS: Final = 30.0
+
+
+def _sts_client_config() -> "Config":
+    """Bound STS connect time, read time and retries for one client. Built per call because botocore
+    rewrites the ``retries`` dict in place when it creates a client (``max_attempts`` counts retries, so
+    this allows three attempts in all)."""
+    from botocore.config import Config
+
+    return Config(
+        connect_timeout=_STS_CONNECT_TIMEOUT_SECONDS,
+        read_timeout=_STS_READ_TIMEOUT_SECONDS,
+        retries={"max_attempts": _STS_MAX_RETRY_ATTEMPTS, "mode": "standard"},
+    )
+
+
 _AWS_SESSION_TAGS_ADAPTER: Final[TypeAdapter[tuple[AwsSessionTag, ...]]] = TypeAdapter(tuple[AwsSessionTag, ...])
 _AWS_REQUEST_PARAMS: Final = TypeAdapter(Mapping[str, object])
 

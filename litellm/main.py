@@ -4459,7 +4459,7 @@ def _bridge_params_with_chat_names_for_converse_fields(
     }
 
 
-def _responses_bridge_optional_params(
+def _responses_bridge_optional_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     mapped_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
     summary_alias: object,
     requested: RequestedReasoningEffort,
