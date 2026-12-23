@@ -245,6 +245,11 @@ def _without_unreadable_mode(entry: object) -> object:
     return entry if mapping is None or not _has_unreadable_mode(mapping) else without(mapping, "mode")
 
 
+def _with_unreadable_mode_unset(row: object) -> object:
+    mapping: Final = as_str_mapping(row)
+    return row if mapping is None or not _has_unreadable_mode(mapping) else {**mapping, "mode": None}
+
+
 def _has_unreadable_mode(model_info: Mapping[str, object]) -> bool:
     mode: Final = model_info.get("mode")
     return mode is not None and not isinstance(mode, str)
@@ -841,6 +846,7 @@ class HostModelInfo:
                     provider_base_model_row.get(looked_up, looked_up) if isinstance(looked_up, str) else looked_up,
                     wire,
                     step,
+                    ignore_unreadable_mode=ignore_unreadable_mode,
                 )
             case "cost_entry":
                 key: Final = str(step["key"])
@@ -858,7 +864,7 @@ class HostModelInfo:
                 raise ValueError(f"router-core asked an unknown model-info lookup {other!r}")
 
     def _model_info_row(
-        self, model: object, wire: "_Wire", step: Mapping[str, object], custom_llm_provider: object = _NO_PROVIDER
+        self, model: object, wire: "_Wire", step: Mapping[str, object], *, ignore_unreadable_mode: bool = False
     ) -> object:
         """``get_model_info(model=...)`` as a lookup answers it: the row, ``{"failed": True}`` when a
         tolerated lookup raises, and for an exact lookup whether a generalization rule made it."""
@@ -866,17 +872,14 @@ class HostModelInfo:
         host: Final = python_host if step["exact"] else self._host
         get_model_info: Final = host.invoke("get_model_info")
         try:
-            row: Final = (
-                get_model_info(model=model)
-                if custom_llm_provider is _NO_PROVIDER
-                else get_model_info(model=model, custom_llm_provider=custom_llm_provider)
-            )
+            looked_up: Final = host.invoke("get_model_info")(model=model)
         except Exception:  # noqa: BLE001  # get_model_info raises ModelNotMappedError or a bare Exception for an unmapped model
             if step["tolerate"]:
                 return {"failed": True}
             raise
+        row: Final = _with_unreadable_mode_unset(looked_up) if ignore_unreadable_mode else looked_up
         if step["exact"]:
-            return {"row": wire.to_wire(row), "generalized": is_generalized_model_info(row)}
+            return {"row": wire.to_wire(row), "generalized": is_generalized_model_info(looked_up)}
         return wire.to_wire(row)
 
     def _pattern_models(self, name: str, wire: "_Wire") -> object:
