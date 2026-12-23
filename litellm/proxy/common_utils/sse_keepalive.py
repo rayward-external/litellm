@@ -159,6 +159,8 @@ def upstream_stream_monitor_for(
     if coerce_keepalive_interval(max_upstream_idle_seconds) is None:
         return None
     return UpstreamStreamMonitor()
+
+
 def _never_holds_the_first_ping() -> bool:
     return False
 
