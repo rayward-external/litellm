@@ -66,7 +66,7 @@ BACKEND_PATH_PREFIXES: tuple[str, ...] = (
     "/v1/tool/",
     "/v1/agents",
     "/v1/change_requests",
-    "/agent/daily/activity/",
+    "/agent/daily/activity",
     # Guardrails admin
     "/v2/guardrails/",
     # MCP server admin + BYOK OAuth flow (UI-initiated) + dynamic per-server endpoints

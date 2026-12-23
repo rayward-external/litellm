@@ -7015,6 +7015,7 @@ class ProxyBaseLLMRequestProcessing:
                 answer_status=with_answered_status,
                 serialize_refusal_after_output=True,
                 serialize_passthrough_block=block_reply.frames,
+                upstream_stream_monitor=upstream_stream_monitor,
             ),
             ping_interval_seconds=keepalive_ping_interval_seconds,
             max_upstream_idle_seconds=litellm.stream_max_upstream_idle_seconds,
