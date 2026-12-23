@@ -1624,7 +1624,11 @@ class AnthropicModelInfo(BaseLLMModelInfo):
         return _effort_for_budget(budget_tokens, takes_xhigh=True)
 
     @staticmethod
-    def _legacy_budget_to_effort(model: str, budget_tokens: int, custom_llm_provider: str) -> str:
+    def _legacy_budget_to_effort(
+        model: str, budget_tokens: int, custom_llm_provider: str, max_tokens: int | None = None
+    ) -> str:
+        if max_tokens is not None and max_tokens > 0 and budget_tokens >= max_tokens:
+            return "max"
         return _effort_for_budget(
             budget_tokens,
             takes_xhigh=budget_tokens >= DEFAULT_REASONING_EFFORT_XHIGH_THINKING_BUDGET

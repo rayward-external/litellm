@@ -47,6 +47,118 @@ def keepalive_ping_has_fired(elapsed_seconds: float, ping_interval_seconds: floa
     return interval is not None and elapsed_seconds >= interval
 
 
+def anthropic_upstream_idle_sse_chunk(max_upstream_idle_seconds: float) -> str:
+    """Terminal Anthropic ``error`` event for a stream ended by the upstream-idle cap.
+
+    This fires mid-stream, once a ping or a chunk has flushed the response
+    status, so the failure can no longer be raised - it has to travel as a
+    frame. Shaped like the ``error`` events this proxy already emits for a failure
+    discovered after the headers flushed (``guardrails.anthropic_sse``), for the
+    same reason ``ping_chunk`` defaults to Anthropic's own ping: that is the
+    protocol the caller which enables this cap speaks.
+    """
+    message: Final = f"upstream produced no output for {max_upstream_idle_seconds:g}s; ending the stream"
+    return (
+        f'event: error\ndata: {{"type": "error", "error": '
+        f'{{"type": "{UPSTREAM_IDLE_SSE_ERROR_TYPE}", "message": {json.dumps(message)}}}}}\n\n'
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class UpstreamStreamIdentity:
+    """Caller-supplied identifiers for the upstream-idle cap's own warning.
+
+    The cap's log line otherwise carries only ``idle_seconds`` and the
+    configured cap - no model, provider, deployment or call id (gateway issue
+    rayward-internal/llm-gateway-infra#791) - so neither a log-based metric
+    nor any downstream join can attribute a firing to a leg. Every field is
+    optional: a caller that only has some of this (or none of it, on a route
+    that never resolved a deployment) should not be blocked from labelling
+    the rest, and the cap must keep firing and keep logging with everything
+    ``None``.
+    """
+
+    model: str | None = None
+    custom_llm_provider: str | None = None
+    model_id: str | None = None
+    litellm_call_id: str | None = None
+
+
+def _format_stream_identity(identity: "UpstreamStreamIdentity | None") -> str:
+    """Render ``identity`` as a trailing ``" [key=value ...]"``, or ``""``.
+
+    Appended after the cap warning's fixed text rather than woven into it, so
+    a log-based metric anchored on the format string's own prefix (the text
+    before its first ``%``-substitution) keeps matching whether or not a
+    caller ever passes an identity - the two are independent by construction,
+    not by coincidence.
+    """
+    if identity is None:
+        return ""
+    fields: Final = (
+        ("model", identity.model),
+        ("custom_llm_provider", identity.custom_llm_provider),
+        ("model_id", identity.model_id),
+        ("litellm_call_id", identity.litellm_call_id),
+    )
+    present: Final = tuple(f"{name}={value}" for name, value in fields if value)
+    return f" [{' '.join(present)}]" if present else ""
+
+
+class UpstreamStreamMonitor:
+    """The two-way channel between the SSE keepalive wrapper and the stream under it.
+
+    Both directions exist because the wrapper sits on the *processed* stream and
+    the thing it is reasoning about is the *provider*:
+
+    - ``record_upstream_activity`` is stamped where the raw provider chunks are
+      pulled, below every post-call hook. A hook that withholds output until an
+      end-of-stream moderation pass completes (``streaming_buffer_until_moderated``)
+      consumes a perfectly healthy upstream while deliberately yielding nothing,
+      so silence measured on the processed side is not a statement about the
+      provider at all. Reading the stamp instead keeps the cap measuring the one
+      thing it claims to.
+    - ``ended_by_upstream_idle`` carries the termination the other way. When the
+      cap fires it is this proxy, not the client, that ends the stream - but it
+      ends it by closing the generator below, whose cancellation path would
+      otherwise file the proxy's own timeout as a client disconnect.
+
+    Created only when the cap will actually arm (``upstream_stream_monitor_for``),
+    so the default configuration allocates nothing and stamps nothing.
+    """
+
+    __slots__ = ("_last_upstream_activity", "ended_by_upstream_idle")
+
+    def __init__(self) -> None:
+        # Seeded now rather than at 0: the wrapper takes the later of this and
+        # its own restamp, and an epoch-zero seed would simply never win.
+        self._last_upstream_activity = time.monotonic()
+        self.ended_by_upstream_idle = False
+
+    @property
+    def last_upstream_activity(self) -> float:
+        """``time.monotonic()`` when the provider last produced a chunk."""
+        return self._last_upstream_activity
+
+    def record_upstream_activity(self) -> None:
+        self._last_upstream_activity = time.monotonic()
+
+
+def upstream_stream_monitor_for(
+    ping_interval_seconds: float | str | None,
+    max_upstream_idle_seconds: float | str | None,
+) -> UpstreamStreamMonitor | None:
+    """A monitor when this pair of settings will arm the idle cap, else ``None``.
+
+    Keeps the arming rule in one place: the cap needs a value of its own AND the
+    keepalive pings whose gap it is measured in, so a caller cannot end up paying
+    for the monitor on a stream the cap can never fire on.
+    """
+    if coerce_keepalive_interval(ping_interval_seconds) is None:
+        return None
+    if coerce_keepalive_interval(max_upstream_idle_seconds) is None:
+        return None
+    return UpstreamStreamMonitor()
 def _never_holds_the_first_ping() -> bool:
     return False
 
@@ -73,6 +185,21 @@ def wrap_sse_stream_with_keepalive_pings(
     stream carrying anything else wants ``SSE_COMMENT_PING``, which is a comment
     every conformant SSE client discards rather than a frame it has to understand.
 
+    ``max_upstream_idle_seconds`` additionally bounds how long the *upstream* may
+    produce nothing before the stream is ended with ``idle_error_chunk`` (by
+    default the matching Anthropic ``error`` event). Off unless a caller asks for
+    it, and necessarily off when pings are disabled, since the gap between two
+    pings is where the measurement lives.
+
+    ``monitor`` is that cap's channel to the stream underneath: the caller stamps
+    provider activity on it (so a post-call hook that buffers a healthy upstream
+    does not read as silence) and the stream's own teardown reads back whether
+    the cap, rather than the client, is what ended it.
+
+    ``identity`` labels the cap's own warning line if and when it fires - see
+    ``UpstreamStreamIdentity``. Purely cosmetic to the stream itself: nothing
+    here reads it except the one log line, so passing it changes no chunk,
+    no timing and no termination behaviour.
     A ping ahead of the first chunk sends the response headers. ``holds_first_ping``
     keeps it back while the headers would still describe an attempt that failed.
     """
@@ -103,6 +230,10 @@ async def _keepalive_ping_stream(
     ping_chunk: str,
     error_frame_after_start: Callable[[BaseException], str | None],
     holds_first_ping: Callable[[], bool],
+    max_upstream_idle_seconds: float | None = None,
+    idle_error_chunk: str | None = None,
+    monitor: UpstreamStreamMonitor | None = None,
+    identity: UpstreamStreamIdentity | None = None,
 ) -> AsyncGenerator[str, None]:
     # `upstream_wait_started` is restamped whenever the wrapper starts waiting on
     # the next chunk of the stream it consumes, so time spent suspended at a
@@ -147,6 +278,34 @@ async def _keepalive_ping_stream(
             else:
                 await asyncio.wait((pending,), timeout=ping_interval_seconds)
             if not pending.done():
+                if idle_deadline_seconds is not None:
+                    now = time.monotonic()  # rebind-ok: re-measured each wake
+                    idle_seconds = now - idle_window_started()  # rebind-ok: re-measured each wake
+                    if idle_seconds >= idle_deadline_seconds:
+                        verbose_proxy_logger.warning(
+                            "upstream produced no output for %.1fs (cap %ss); ending the stream%s",
+                            idle_seconds,
+                            idle_deadline_seconds,
+                            _format_stream_identity(identity),
+                        )
+                        # Told to the stream below before it is closed, so its
+                        # teardown reports the proxy's own timeout as itself
+                        # rather than as the client disconnect a close looks
+                        # like. Writing to the caller's object is the point: the
+                        # monitor exists to carry exactly this.
+                        if monitor is not None:
+                            monitor.ended_by_upstream_idle = True  # rebind-ok: the monitor is the channel
+                        if idle_error_chunk:
+                            yield idle_error_chunk
+                        return
+                    if now < next_ping_at:
+                        # Woken by the idle deadline rather than the ping cadence.
+                        continue
+                    next_ping_at = now + ping_interval_seconds
+                # A ping is this proxy's own byte, not upstream output, so it
+                # deliberately leaves the idle window alone. Resetting it here
+                # would make the cap unreachable on exactly the stream shape it
+                # exists for: a hung upstream held open by our own pings.
                 if not started and holds_first_ping():
                     continue
                 started = True

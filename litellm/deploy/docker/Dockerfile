@@ -12,6 +12,11 @@ ARG LITELLM_FIPS_RUNTIME_IMAGE=cgr.dev/berri.ai/chainguard-base-fips@sha256:4f23
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
 # Pinned by digest like the other base images; bump explicitly on Node upgrades.
 ARG UI_BUILD_IMAGE=node:24.19-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
+# OpenSSL major stream for every apk install below. Wolfi's unversioned
+# `openssl`/`openssl-dev` names float between streams (a 4.0 stream is now
+# served, which does not compile pgbouncer 1.25.2: opaque ASN1_TIME), and the pgbouncer-builder,
+# builder and runtime stages must link/load the same one. Bump deliberately.
+ARG OPENSSL_STREAM=4.0
 # Checksum from https://www.pgbouncer.org/downloads/ (the Wolfi repo only carries 1.24.x)
 ARG PGBOUNCER_VERSION=1.26.2
 ARG PGBOUNCER_SHA256=bc3c7241160cda1648d34a89bea317b2a0be5db0a276b4232b4a880d603956d7

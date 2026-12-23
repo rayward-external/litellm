@@ -219,7 +219,6 @@ from litellm.llms.openai.chat.gpt_reasoning_transformation import (
 from litellm.llms.openai.common_utils import (
     get_openai_credentials,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
 )
-from litellm.llms.openai.common_utils import get_openai_credentials
 from litellm.llms.openai_like.common_utils import (
     accepts_openai_key,
     missing_json_provider_key_error,
@@ -3810,7 +3809,7 @@ def _complete_bedrock_with_signed_thinking_retry(ctx: CompletionDispatchContext)
     )
 
 
-def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:
+def _complete_bedrock(ctx: CompletionDispatchContext) -> _CompletionDispatchResult:  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     params: Final = ctx.optional_params
     tier: Final = params.get("service_tier")
     converse_params: Final = as_str_mapping(params.get("serviceTier"))
@@ -4568,7 +4567,7 @@ def _chat_params_refused_after_bridging_to_converse(
     return frozenset({"top_p"})
 
 
-def _responses_bridge_optional_params(
+def _responses_bridge_optional_params(  # pyright: ignore[reportUnusedFunction]  # see fork-patches.txt
     mapped_params: dict[str, object],  # mutable-ok: completion's optional_params, which the Responses bridge takes
     summary_alias: object,
     requested: RequestedReasoningEffort,
