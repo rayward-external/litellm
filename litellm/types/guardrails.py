@@ -170,6 +170,7 @@ class SupportedGuardrailIntegrations(Enum):
     WINGBACK = "wingback"
     DECISION_MODEL = "decision_model"
     COLLIEAI = "collieai"
+    REALMLABS = "realmlabs"
 
 
 class Role(Enum):

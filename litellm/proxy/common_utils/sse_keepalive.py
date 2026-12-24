@@ -161,6 +161,10 @@ def upstream_stream_monitor_for(
     return UpstreamStreamMonitor()
 
 
+def _never_holds_the_first_ping() -> bool:
+    return False
+
+
 def _reraise_every_failure(_failure: BaseException) -> None:
     return None
 
@@ -174,6 +178,7 @@ def wrap_sse_stream_with_keepalive_pings(
     monitor: UpstreamStreamMonitor | None = None,
     identity: UpstreamStreamIdentity | None = None,
     error_frame_after_start: Callable[[BaseException], str | None] = _reraise_every_failure,
+    holds_first_ping: Callable[[], bool] = _never_holds_the_first_ping,
 ) -> AsyncGenerator[str, None]:
     """Fill idle gaps in an SSE stream, including the one before its first chunk.
 
@@ -197,6 +202,8 @@ def wrap_sse_stream_with_keepalive_pings(
     ``UpstreamStreamIdentity``. Purely cosmetic to the stream itself: nothing
     here reads it except the one log line, so passing it changes no chunk,
     no timing and no termination behaviour.
+    A ping ahead of the first chunk sends the response headers. ``holds_first_ping``
+    keeps it back while the headers would still describe an attempt that failed.
     """
     interval: Final = coerce_keepalive_interval(ping_interval_seconds)
     if interval is None:
@@ -215,6 +222,7 @@ def wrap_sse_stream_with_keepalive_pings(
         monitor=monitor,
         identity=identity,
         error_frame_after_start=error_frame_after_start,
+        holds_first_ping=holds_first_ping,
     )
 
 
@@ -223,6 +231,7 @@ async def _keepalive_ping_stream(
     ping_interval_seconds: float,
     ping_chunk: str,
     error_frame_after_start: Callable[[BaseException], str | None],
+    holds_first_ping: Callable[[], bool],
     max_upstream_idle_seconds: float | None = None,
     idle_error_chunk: str | None = None,
     monitor: UpstreamStreamMonitor | None = None,
@@ -299,6 +308,8 @@ async def _keepalive_ping_stream(
                 # deliberately leaves the idle window alone. Resetting it here
                 # would make the cap unreachable on exactly the stream shape it
                 # exists for: a hung upstream held open by our own pings.
+                if not started and holds_first_ping():
+                    continue
                 started = True
                 yield ping_chunk
                 continue

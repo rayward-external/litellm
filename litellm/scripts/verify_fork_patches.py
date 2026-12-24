@@ -295,7 +295,7 @@ MANIFEST_PATH = os.path.join(REPO_ROOT, ".github", "fork-patches.txt")
 # 2026-12-10 sync: +1. The 2026-12-06 endpointaudit coverage_allowlist.txt budget-scope row flipped
 # to N/A: upstream 28026e2b reverted budget scopes, so its five /budget/scope entries became stale
 # allowlist entries and were removed, leaving the file identical to upstream.
-EXPECTED_NA_ROWS = 161
+EXPECTED_NA_ROWS = 163
 
 REQUIRED_PINNED_DOCKERFILES = ("litellm/deploy/docker/Dockerfile",)
 
