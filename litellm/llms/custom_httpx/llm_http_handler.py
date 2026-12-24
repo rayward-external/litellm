@@ -8088,6 +8088,8 @@ class BaseLLMHTTPHandler:
                 try:
                     backend_ws: Final = await backend_stack.enter_async_context(_backend_connection())
                 except Exception as handshake_exc:  # noqa: BLE001  # any handshake failure (bad status, DNS, TLS, timeout) must fall back to the managed bridge, not just InvalidStatus
+                    if isinstance(handshake_exc, websockets.exceptions.InvalidURI):
+                        raise
                     # The native upstream never completed the WebSocket handshake
                     # (e.g. this deployment doesn't expose a wss:// Responses
                     # endpoint, or a transient network failure). Our own client
