@@ -679,27 +679,46 @@ def _client_disconnected_error_information(
     return {**_CLIENT_DISCONNECTED_ERROR_INFORMATION, "error_provider_request_id": provider_request_id}
 
 
-def _apply_client_disconnect_metadata(
+def _apply_stream_termination_metadata(
     target_metadata: object,
-    error_information: StandardLoggingPayloadErrorInformation = _CLIENT_DISCONNECTED_ERROR_INFORMATION,
+    termination: _StreamTermination = CLIENT_DISCONNECTED_TERMINATION,
+    error_information: StandardLoggingPayloadErrorInformation | None = None,
 ) -> None:
     if not is_str_keyed_dict(target_metadata):
         return
-    target_metadata["client_disconnected"] = True
-    target_metadata["error_information"] = dict(error_information)
+    target_metadata[termination.metadata_key] = True
+    target_metadata["error_information"] = dict(
+        termination.error_information if error_information is None else error_information
+    )
 
 
-def _apply_client_disconnect_to_logged_metadata(
-    params: dict[str, object], error_information: StandardLoggingPayloadErrorInformation
+# The pre-existing name for the client-disconnect case, kept as an alias so the
+# generalisation above did not have to rename a call site or a test.
+_apply_client_disconnect_metadata: Final = _apply_stream_termination_metadata
+
+
+def _apply_stream_termination_to_params(
+    params: dict[str, object] | None,
+    termination: _StreamTermination = CLIENT_DISCONNECTED_TERMINATION,
+    error_information: StandardLoggingPayloadErrorInformation | None = None,
 ) -> None:
-    if params.get("metadata") is None:
-        params["metadata"] = {}  # rebind-ok: the spend logger reads the marker from this shared request dict
-    metadata: Final = params["metadata"]
+    """Stamp ``termination`` onto both metadata buckets a ``litellm_params``-shaped dict
+    may carry: `metadata` (created if missing, since the spend logger always reads it)
+    and `litellm_metadata` (only if already present and non-empty - the Responses API
+    route's canonical bucket, which `get_litellm_metadata_from_kwargs` prefers).
+    ``error_information`` overrides the termination's own, for a disconnect that learned
+    the provider's request id."""
+    if params is None:
+        return
+    metadata = params.get("metadata")
+    if metadata is None:
+        metadata = {}
+        params["metadata"] = metadata
     if is_str_keyed_dict(metadata):
-        _apply_client_disconnect_metadata(metadata, error_information)
-    litellm_metadata: Final = params.get("litellm_metadata")
+        _apply_stream_termination_metadata(metadata, termination, error_information)
+    litellm_metadata = params.get("litellm_metadata")
     if is_str_keyed_dict(litellm_metadata) and litellm_metadata:
-        _apply_client_disconnect_metadata(litellm_metadata, error_information)
+        _apply_stream_termination_metadata(litellm_metadata, termination, error_information)
 
 
 async def _record_streaming_client_disconnect_if_needed(
@@ -707,6 +726,7 @@ async def _record_streaming_client_disconnect_if_needed(
     request_data: dict,
     client_disconnected: bool = False,
     provider_request_ids: Mapping[str, str] | None = None,
+    termination: _StreamTermination | None = None,
 ) -> bool:
     """Stamp why a stream ended early onto every metadata bucket the loggers read.
 
@@ -732,17 +752,21 @@ async def _record_streaming_client_disconnect_if_needed(
     # A guardrail refused the stream before the client left, so its failure row keeps the refusal's error.
     if isinstance(logging_obj, LiteLLMLoggingObj) and logging_obj.stream_success_refused:
         return True
-    error_information: Final = _client_disconnected_error_information(provider_request_ids)
+    error_information: Final = (
+        _client_disconnected_error_information(provider_request_ids)
+        if reason is CLIENT_DISCONNECTED_TERMINATION
+        else reason.error_information
+    )
     if logging_obj is not None:
-        _apply_client_disconnect_to_logged_metadata(
-            logging_obj.model_call_details.setdefault("litellm_params", {}), error_information
-        )
-        _apply_client_disconnect_to_logged_metadata(logging_obj.model_call_details, error_information)
+        litellm_params: Final = logging_obj.model_call_details.setdefault("litellm_params", {})
+        _apply_stream_termination_to_params(litellm_params, reason, error_information)
+        _apply_stream_termination_to_params(logging_obj.model_call_details, reason, error_information)
 
-    _apply_client_disconnect_to_logged_metadata(request_data, error_information)
+    _apply_stream_termination_to_params(request_data, reason, error_information)
+
     if request_data.get("litellm_params") is None:
         request_data["litellm_params"] = {}
-    _apply_client_disconnect_to_logged_metadata(request_data["litellm_params"], error_information)
+    _apply_stream_termination_to_params(request_data["litellm_params"], reason, error_information)
 
     verbose_proxy_logger.debug(
         "Recorded streaming termination %s with error_code=%s for litellm_call_id=%s",
@@ -6691,6 +6715,7 @@ class ProxyBaseLLMRequestProcessing:
                     request_data,
                     client_disconnected,
                     provider_request_ids,
+                    termination=UPSTREAM_IDLE_TERMINATION if ended_by_upstream_idle else None,
                 )
             request_logging_obj: Final = request_data.get("litellm_logging_obj")
             logging_obj: Final = request_logging_obj if isinstance(request_logging_obj, LiteLLMLoggingObj) else None

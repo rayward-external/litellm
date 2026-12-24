@@ -4571,6 +4571,7 @@ def _convert_stringified_numbers(value: object):
 
 
 _TOKEN_COST_FIELDS: Final = ("input_cost_per_token", "output_cost_per_token")
+_DERIVED_REGISTRATION_FIELDS: Final = (*_TOKEN_COST_FIELDS, "supported_openai_params")
 _DERIVED_NATIVE_OUTPUT_FIELDS: Final = frozenset(
     {"supports_native_structured_output", "supports_bedrock_native_structured_output_by_default"}
 )
@@ -4584,8 +4585,12 @@ def _without_synthesized_fields(
     model_info: Mapping[str, object], key: str, value: Mapping[str, object]
 ) -> Mapping[str, object]:
     """``_get_model_info_helper`` synthesizes ``input_cost_per_token`` / ``output_cost_per_token`` = 0 when the raw
-    entry has neither (#30198). Persisting those zeros would turn a name-priced entry into a free one and make
-    ``_is_cost_explicitly_configured`` disable budget enforcement on the next re-registration.
+    entry has neither (#30198), and ``supported_openai_params`` from the provider's generic default list when
+    ``key`` doesn't resolve to a real model name (e.g. a custom-priced deployment re-registering under its router
+    deployment id, once that id is already a ``litellm.model_cost`` key from an earlier registration). Persisting
+    the former would turn a name-priced entry into a free one and make ``_is_cost_explicitly_configured`` disable
+    budget enforcement on the next re-registration; persisting the latter makes ``Router._set_model_group_info``
+    advertise that generic list for the whole model group (last deployment wins).
 
     It also derives the native structured output flags from the row's other flags. Persisting the derived values
     would rewrite the flags Bedrock batch reads from the row, so the row keeps the ones it was given."""
@@ -4596,7 +4601,7 @@ def _without_synthesized_fields(
             name: field_value
             for name, field_value in model_info.items()
             if name not in _DERIVED_NATIVE_OUTPUT_FIELDS
-            and (name not in _TOKEN_COST_FIELDS or name in raw_fields or name in value)
+            and (name not in _DERIVED_REGISTRATION_FIELDS or name in raw_fields or name in value)
         }
     )
 

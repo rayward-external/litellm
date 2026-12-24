@@ -83,7 +83,10 @@ from litellm.integrations.custom_guardrail import (
 )
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.lens.policy import LENS_LOGGING_POLICY_PARAM, lens_policy_for_auth
-from litellm.integrations.otel.model.semconv import PASSTHROUGH_OPERATION_KEY, GenAIOperation
+from litellm.integrations.otel.model.semconv import (
+    PASSTHROUGH_OPERATION_KEY,  # pyright: ignore[reportUnusedImport]  # see fork-patches.txt
+    GenAIOperation,
+)
 from litellm.litellm_core_utils.clientside_credential_handler import is_blank_credential
 from litellm.litellm_core_utils.core_helpers import (
     as_object_list,
@@ -2182,10 +2185,10 @@ async def pass_through_request(
         _parsed_body["litellm_logging_obj"] = logging_obj
         request_context: Final = _guardrail_request_context(request, user_api_key_dict)
 
-        typed_body: Final = cast(dict[str, object], _parsed_body)  # cast-ok: JSON request after client field filtering
-        typed_body.update(_guardrail_context_fields(typed_body, request_context))
-        _prepare_passthrough_billing(typed_body, general_settings_view())
-        is_streaming_pass_through: Final = bool(
+        _typed_body: Final = cast(dict[str, object], _parsed_body)  # cast-ok: JSON request after client field filtering
+        _typed_body.update(_guardrail_context_fields(_typed_body, request_context))
+        prepare_passthrough_billing(_typed_body, general_settings_view())
+        _is_streaming_pass_through: Final = bool(
             HttpPassThroughEndpointHelpers._update_stream_param_based_on_request_body(
                 parsed_body=_parsed_body,
                 stream=stream,

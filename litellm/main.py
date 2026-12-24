@@ -5572,7 +5572,7 @@ def completion(
             )
             else requested_param_args
         )
-        provider_reasoning_effort: Final = reasoning_effort_with_summary_alias(
+        provider_reasoning_effort: Final = reasoning_effort_with_summary_alias(  # pyright: ignore[reportUnusedVariable]  # see fork-patches.txt
             resolved_reasoning_effort,
             provider_params,
             accepts_summary=provider_config is not None
