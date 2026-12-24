@@ -1953,7 +1953,7 @@ def _guardrail_request_context(request: HTTPConnection, auth: UserAPIKeyAuth) ->
     }
 
 
-def _guardrail_context_fields(body: object, context: GuardrailRequestContext) -> Mapping[str, object]:
+def guardrail_context_fields(body: object, context: GuardrailRequestContext) -> Mapping[str, object]:
     metadata: Final = _json_object(body).get("metadata")
     client_metadata: Final = _json_object(metadata)
     with_headers: Final[Mapping[str, object]] = (
@@ -2183,10 +2183,10 @@ async def pass_through_request(
 
         # Store logging_obj in data so guardrails can access it
         _parsed_body["litellm_logging_obj"] = logging_obj
-        request_context: Final = _guardrail_request_context(request, user_api_key_dict)
+        _request_context: Final = _guardrail_request_context(request, user_api_key_dict)
 
         _typed_body: Final = cast(dict[str, object], _parsed_body)  # cast-ok: JSON request after client field filtering
-        _typed_body.update(_guardrail_context_fields(_typed_body, request_context))
+        _typed_body.update(guardrail_context_fields(_typed_body, _request_context))
         prepare_passthrough_billing(_typed_body, general_settings_view())
         _is_streaming_pass_through: Final = bool(
             HttpPassThroughEndpointHelpers._update_stream_param_based_on_request_body(
@@ -2767,20 +2767,20 @@ async def pass_through_request(
             # `metadata` by both pre_call_hook and _init_kwargs_for_pass_through_endpoint,
             # so we re-attach the configured guardrails here so should_run_guardrail
             # sees them.
-            hook_data: Final = dict(_parsed_body or {})
-            hook_data["proxy_server_request"] = request_context
-            existing_metadata = hook_data.get("metadata")
+            _hook_data: Final = dict(_parsed_body or {})
+            _hook_data["proxy_server_request"] = _request_context
+            existing_metadata = _hook_data.get("metadata")
             if not isinstance(existing_metadata, dict):
                 existing_metadata = {}
-            hook_data["metadata"] = {
+            _hook_data["metadata"] = {
                 **existing_metadata,
-                "headers": request_context["headers"],
+                "headers": _request_context["headers"],
                 "guardrails": guardrails_to_run,
                 "user_api_key_team_id": user_api_key_dict.team_id,
             }
-            post_call_guardrail_data = hook_data
+            post_call_guardrail_data = _hook_data
             response_body = await proxy_logging_obj.post_call_success_hook(
-                data=hook_data,
+                data=_hook_data,
                 user_api_key_dict=user_api_key_dict,
                 response=response_body,
             )
