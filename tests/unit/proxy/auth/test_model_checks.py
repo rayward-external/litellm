@@ -3718,9 +3718,7 @@ def test_team_scoped_listing_asks_a_provider_catalog_only_as_often_as_the_keys_o
     assert catalog_calls_for(team_models) == catalog_calls_for([])
 
 
-@pytest.mark.parametrize("key_pattern", ["openai/gpt-4.*", "openai/gpt-4?o*", "openai/gpt-(4o|5)*"])
-def test_team_scoped_listing_keeps_team_models_a_regex_key_pattern_can_call(key_pattern: str) -> None:
-    from litellm.proxy.auth.auth_checks import model_matches_any_wildcard_pattern_in_list
+def _gpt_4o_team_listing() -> Callable[[list[str]], list[str]]:
     from litellm.proxy.auth.model_checks import get_complete_model_list
 
     router: Final = Router(model_list=[{"model_name": "openai/gpt-4o*", "litellm_params": {"model": "openai/gpt-4o*"}}])
@@ -3735,12 +3733,31 @@ def test_team_scoped_listing_keeps_team_models_a_regex_key_pattern_can_call(key_
             llm_router=router,
         )
 
+    return listing
+
+
+@pytest.mark.parametrize("key_pattern", ["openai/gpt-4*", "openai/gpt-4o-m*", "openai/*mini"])
+def test_team_scoped_listing_keeps_team_models_a_wildcard_key_pattern_can_call(key_pattern: str) -> None:
+    from litellm.proxy.auth.auth_checks import model_matches_any_wildcard_pattern_in_list
+
+    listing: Final = _gpt_4o_team_listing()
+
     callable_team_models: Final = [
         model for model in listing([]) if model_matches_any_wildcard_pattern_in_list(model, [key_pattern])
     ]
 
     assert callable_team_models
     assert set(callable_team_models) <= set(listing([key_pattern]))
+
+
+@pytest.mark.parametrize("regex_key_pattern", ["openai/gpt-4.*", "openai/gpt-4?o*", "openai/gpt-(4o|5)*"])
+def test_a_regex_key_pattern_is_a_literal_here_and_matches_no_gpt_4o_model(regex_key_pattern: str) -> None:
+    from litellm.proxy.auth.auth_checks import model_matches_any_wildcard_pattern_in_list
+
+    gpt_4o_models: Final = [model for model in _gpt_4o_team_listing()([]) if "gpt-4o" in model]
+
+    assert gpt_4o_models
+    assert not any(model_matches_any_wildcard_pattern_in_list(model, [regex_key_pattern]) for model in gpt_4o_models)
 
 
 def _openai_wildcard_and_finetune_listing() -> Callable[[list[str], list[str]], list[str]]:
