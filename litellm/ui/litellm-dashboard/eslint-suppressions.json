@@ -1689,7 +1689,7 @@
       "count": 5
     },
     "no-restricted-syntax": {
-      "count": 131
+      "count": 130
     },
     "prefer-const": {
       "count": 26
@@ -1808,7 +1808,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/shared/advanced_date_picker.tsx": {
