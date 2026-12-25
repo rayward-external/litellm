@@ -38,9 +38,7 @@ else:
     PrismaClient = Any
 
 
-class _PROXY_LiteLLMManagedVectorStores(
-    CustomLogger, BaseManagedResource[VectorStoreCreateResponse]
-):
+class _PROXY_LiteLLMManagedVectorStores(CustomLogger, BaseManagedResource[VectorStoreCreateResponse]):
     """
     Managed vector stores with target_model_names support.
 
@@ -51,9 +49,7 @@ class _PROXY_LiteLLMManagedVectorStores(
     - List vector stores created by a user
     """
 
-    def __init__(
-        self, internal_usage_cache: InternalUsageCache, prisma_client: PrismaClient
-    ):
+    def __init__(self, internal_usage_cache: InternalUsageCache, prisma_client: PrismaClient):
         CustomLogger.__init__(self)
         BaseManagedResource.__init__(self, internal_usage_cache, prisma_client)
 
@@ -150,9 +146,7 @@ class _PROXY_LiteLLMManagedVectorStores(
         Returns:
             VectorStoreCreateResponse with unified ID
         """
-        verbose_logger.info(
-            f"Creating managed vector store for models: {target_model_names_list}"
-        )
+        verbose_logger.info(f"Creating managed vector store for models: {target_model_names_list}")
 
         # Create vector store for each model
         # Convert TypedDict to Dict[str, Any] for base class compatibility
@@ -179,9 +173,7 @@ class _PROXY_LiteLLMManagedVectorStores(
                 # VectorStoreCreateResponse is a TypedDict, use dict access
                 model_mappings[model_id] = response["id"]
 
-        verbose_logger.debug(
-            f"Created vector stores with model mappings: {model_mappings}"
-        )
+        verbose_logger.debug(f"Created vector stores with model mappings: {model_mappings}")
 
         # Store in database
         await self.store_unified_resource_id(
@@ -197,66 +189,13 @@ class _PROXY_LiteLLMManagedVectorStores(
         response = responses[0].copy()
         response["id"] = unified_id
 
-        verbose_logger.info(
-            f"Successfully created managed vector store with unified ID: {unified_id}"
-        )
+        verbose_logger.info(f"Successfully created managed vector store with unified ID: {unified_id}")
 
         return response
-
-    async def alist_vector_stores(
-        self,
-        user_api_key_dict: UserAPIKeyAuth,
-        limit: Optional[int] = None,
-        after: Optional[str] = None,
-        order: Optional[str] = None,
-    ) -> Dict[str, object]:
-        """
-        List vector stores created by a user.
-
-        Args:
-            user_api_key_dict: User API key authentication details
-            limit: Maximum number of vector stores to return
-            after: Cursor for pagination
-            order: Sort order ('asc' or 'desc')
-
-        Returns:
-            Dictionary with list of vector stores and pagination info
-        """
-        # Use the base class method
-        return await self.list_user_resources(
-            user_api_key_dict=user_api_key_dict,
-            limit=limit,
-            after=after,
-        )
 
     # ============================================================================
     #                     ACCESS CONTROL
     # ============================================================================
-
-    async def check_vector_store_access(
-        self, vector_store_id: str, user_api_key_dict: UserAPIKeyAuth
-    ) -> bool:
-        """
-        Check if user has access to a vector store.
-
-        Args:
-            vector_store_id: The unified vector store ID
-            user_api_key_dict: User API key authentication details
-
-        Returns:
-            True if user has access, False otherwise
-        """
-        is_unified_id = is_base64_encoded_unified_id(vector_store_id)
-
-        if is_unified_id:
-            # Check access for managed vector store
-            return await self.can_user_access_unified_resource_id(
-                vector_store_id,
-                user_api_key_dict,
-            )
-
-        # Not a managed vector store, allow access
-        return True
 
     async def check_managed_vector_store_access(
         self, data: Mapping[str, object], user_api_key_dict: UserAPIKeyAuth
@@ -275,14 +214,10 @@ class _PROXY_LiteLLMManagedVectorStores(
             HTTPException: If user doesn't have access
         """
         vector_store_id = cast(Optional[str], data.get("vector_store_id"))
-        is_unified_id = (
-            is_base64_encoded_unified_id(vector_store_id) if vector_store_id else False
-        )
+        is_unified_id = is_base64_encoded_unified_id(vector_store_id) if vector_store_id else False
 
         if is_unified_id and vector_store_id:
-            if await self.can_user_access_unified_resource_id(
-                vector_store_id, user_api_key_dict
-            ):
+            if await self.can_user_access_unified_resource_id(vector_store_id, user_api_key_dict):
                 return True
             else:
                 raise HTTPException(
@@ -334,14 +269,10 @@ class _PROXY_LiteLLMManagedVectorStores(
                 decoded_id = is_base64_encoded_unified_id(vector_store_id)
 
                 if decoded_id:
-                    verbose_logger.debug(
-                        f"Processing managed vector store search: {vector_store_id}"
-                    )
+                    verbose_logger.debug(f"Processing managed vector store search: {vector_store_id}")
 
                     # Check access
-                    has_access = await self.can_user_access_unified_resource_id(
-                        vector_store_id, user_api_key_dict
-                    )
+                    has_access = await self.can_user_access_unified_resource_id(vector_store_id, user_api_key_dict)
 
                     if not has_access:
                         raise HTTPException(
@@ -373,9 +304,7 @@ class _PROXY_LiteLLMManagedVectorStores(
                         # Set the model for routing
                         if routing_model:
                             data["model"] = routing_model
-                            verbose_logger.info(
-                                f"Routing vector store search to model: {routing_model}"
-                            )
+                            verbose_logger.info(f"Routing vector store search to model: {routing_model}")
 
                         # Replace the unified ID with the provider-specific ID
                         if provider_resource_id:
@@ -460,4 +389,6 @@ class _PROXY_LiteLLMManagedVectorStores(
             parent_otel_span=parent_otel_span,
             resource_id_key="vector_store_id",
         )
+
+
 PROXY_LiteLLMManagedVectorStores = _PROXY_LiteLLMManagedVectorStores
