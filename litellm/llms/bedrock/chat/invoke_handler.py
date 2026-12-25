@@ -909,6 +909,7 @@ class AWSEventStreamDecoder:
         server_tool_use: Final = ServerToolUse(web_search_requests=1) if self._used_nova_grounding else None
         usage: Final = converse_config.transform_usage(
             usage_block,
+            reasoning_content=(self.accumulated_reasoning_content or None),
             thinking_ran=self._thinking_ran,
             provider_reasoning_tokens=self._provider_reasoning_tokens,
         )
