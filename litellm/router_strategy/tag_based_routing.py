@@ -309,6 +309,10 @@ def _exclude_deployments(
     return [d for d in deployments if not excluded_set.intersection(d.get("litellm_params", {}).get("tags") or [])]
 
 
+class NoDeploymentsForTagsError(litellm.BadRequestError, ValueError):
+    pass
+
+
 def _raise_no_deployments_for_tags(model: str, request_tags: Any) -> NoReturn:
     """No deployment matches the request's tags: raise a typed, NON-retryable
     client error.
@@ -323,7 +327,7 @@ def _raise_no_deployments_for_tags(model: str, request_tags: Any) -> NoReturn:
     and tags so callers (and the proxy's ProxyException mapping) can name
     what was pinned.
     """
-    raise litellm.BadRequestError(
+    raise NoDeploymentsForTagsError(
         message=(f"{RouterErrors.no_deployments_with_tag_routing.value}. Passed model={model} and tags={request_tags}"),
         model=model,
         llm_provider="",

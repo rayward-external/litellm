@@ -46,6 +46,8 @@ def is_openai_compatible_url(url_route: str | None) -> bool:
     hostname = parsed_url.hostname
     if not hostname:
         return False
+    if hostname == "chatgpt.com" and parsed_url.path.startswith("/backend-api/codex/"):
+        return True
     if hostname_matches(hostname, OPENAI_HOSTNAMES):
         return True
     if hostname_matches(hostname, AZURE_OPENAI_HOSTNAMES):
