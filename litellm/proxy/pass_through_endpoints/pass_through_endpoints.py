@@ -1936,7 +1936,7 @@ def guardrail_context_fields(body: object, context: GuardrailRequestContext) -> 
     return {"proxy_server_request": context, **with_headers}
 
 
-async def _run_pre_call_hook(
+async def run_pre_call_hook(
     proxy_logging: "ProxyLogging",
     auth: UserAPIKeyAuth,
     data: dict[str, object],  # mutable-ok: pre-call hooks rewrite the request dict in place
@@ -2191,7 +2191,7 @@ async def pass_through_request(
         stamp_request_team_id(_guardrail_body, user_api_key_dict.team_id)
 
         ### CALL HOOKS ### - modify incoming data / reject request before calling the model
-        _parsed_body = await _run_pre_call_hook(
+        _parsed_body = await run_pre_call_hook(
             proxy_logging_obj,
             user_api_key_dict,
             _parsed_body,  # pyright: ignore[reportUnknownArgumentType]  # hook data is an untyped dict
