@@ -741,7 +741,9 @@ class TestManagedWebSocketHandlerIntegration:
                 managed_file_id: {"deployment-a": "file-on-a", "deployment-b": "file-on-b"},
                 uploaded_for_a_only: {"deployment-a": "other-file-on-a"},
             }
-            return GuardedResponsesWsFrame(frame=frame, model_file_id_mapping=mapping if managed_file_id in frame else {})
+            return GuardedResponsesWsFrame(
+                frame=frame, model_file_id_mapping=mapping if managed_file_id in frame else {}
+            )
 
         file_turn: Final = {
             "type": "response.create",
@@ -4045,9 +4047,7 @@ class TestWebSocketTurnAdmission:
     # the dynamically-selected "changed-tests" job, which still runs this file whole whenever a sync
     # changes it. This in-file marker covers every job uniformly, same precedent as this suite's
     # other QUARANTINE markers.
-    @pytest.mark.skip(
-        reason="asserts stock (non-forked) metadata-forwarding behavior; see .github/fork-patches.txt"
-    )
+    @pytest.mark.skip(reason="asserts stock (non-forked) metadata-forwarding behavior; see .github/fork-patches.txt")
     @pytest.mark.asyncio
     async def test_managed_relay_sends_the_provider_only_the_metadata_each_turn_carries(
         self, monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter
@@ -6693,8 +6693,8 @@ async def _native_relay_client_metadata(
             first_message=frame(first_model, "one"),
         )
 
-    sent_requests: Final = [sent["response"] if nested else sent for sent in provider.sent]
-    return [request["client_metadata"] for request in sent_requests]
+    assert all("response" not in sent for sent in provider.sent)
+    return [sent["client_metadata"] for sent in provider.sent]
 
 
 class TestNativeWebSocketGuardrails:
@@ -7220,9 +7220,7 @@ class TestNativeWebSocketGuardrailMasking:
         # Collapsed to the flat shape (#689); nested instructions still masked.
         assert "response" not in obj
         assert obj["instructions"] == "email <EMAIL_ADDRESS_1>"
-        assert handler.request_data["metadata"]["pii_tokens"] == {
-            "<EMAIL_ADDRESS_1>": "alice@example.com"
-        }
+        assert handler.request_data["metadata"]["pii_tokens"] == {"<EMAIL_ADDRESS_1>": "alice@example.com"}
 
     @pytest.mark.asyncio
     async def test_mask_response_create_non_create_unchanged(self):
@@ -7422,9 +7420,7 @@ class TestNativeWebSocketGuardrailMasking:
         )
 
         masked = await handler._mask_response_create(
-            json.dumps(
-                {"type": "response.create", "response": {"model": "m", "input": "hi"}}
-            )
+            json.dumps({"type": "response.create", "response": {"model": "m", "input": "hi"}})
         )
         obj = json.loads(masked)
 
@@ -7558,9 +7554,7 @@ class TestNativeWebSocketGuardrailMasking:
         real_config = AzureOpenAIResponsesAPIConfig()
         mock_config = MagicMock(spec=AzureOpenAIResponsesAPIConfig)
         mock_config.supports_native_websocket.return_value = True
-        mock_config.get_websocket_url.return_value = (
-            "wss://myresource.cognitiveservices.azure.com/openai/v1/responses"
-        )
+        mock_config.get_websocket_url.return_value = "wss://myresource.cognitiveservices.azure.com/openai/v1/responses"
         mock_config.model_in_websocket_url.return_value = False
         mock_config.validate_environment.return_value = {}
         mock_config.sanitize_input_items.side_effect = real_config.sanitize_input_items
