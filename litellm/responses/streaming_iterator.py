@@ -4830,6 +4830,24 @@ class ManagedResponsesWebSocketHandler:
             # cross-connection multi-turn when spend logs are committed)
             call_kwargs["previous_response_id"] = previous_response_id
 
+    async def _refuse_turn(
+        self,
+        guarded: GuardedResponsesWsFrame,
+        rejection: Exception,
+        quota_settlements: Sequence[ResponsesWsFrameQuotaSettlement],
+    ) -> None:
+        if self._failure is None:
+            self._failure = rejection
+        await _reject_guarded_turn(self.websocket, guarded, rejection, quota_settlements)
+
+    async def _turn_model(self, requested_model: str | None, turn: Mapping[str, object]) -> str | Exception:
+        if requested_model is None:
+            return self.model
+        socket_model: Final = await self._is_socket_model(requested_model, turn)
+        if isinstance(socket_model, Exception):
+            return socket_model
+        return self.model if socket_model else requested_model
+
     async def _is_socket_model(self, name: str, turn: Mapping[str, object]) -> bool | Exception:
         return name == self.model_group or (
             self.socket_model_check is not None and await self.socket_model_check(name, turn)
@@ -5114,17 +5132,11 @@ class ManagedResponsesWebSocketHandler:
         call_kwargs["stream"] = True
 
         requested_model: Final[str | None] = _optional_str(call_kwargs.pop("model", None))
-        socket_model: Final = (
-            True
-            if requested_model is None
-            else await self._is_socket_model(requested_model, MappingProxyType(dict(call_kwargs)))
-        )
-        if isinstance(socket_model, Exception):
-            if self._failure is None:
-                self._failure = socket_model
-            await _reject_guarded_turn(self.websocket, guarded, socket_model, quota_settlements)
+        turn_model: Final = await self._turn_model(requested_model, MappingProxyType(dict(call_kwargs)))
+        if isinstance(turn_model, Exception):
+            await self._refuse_turn(guarded, turn_model, quota_settlements)
             return
-        model: Final[str] = requested_model if requested_model is not None and not socket_model else self.model
+        model: Final[str] = turn_model
 
         previous_response_id: Final[str | None] = _optional_str(call_kwargs.pop("previous_response_id", None))
         current_messages: Final = self._input_to_messages(call_kwargs.get("input"))
@@ -5151,9 +5163,7 @@ class ManagedResponsesWebSocketHandler:
             turn_admission, self.token_limits, self._served_histories, turn_message, self.deployment_request_params
         )
         if isinstance(verdict, _RefusedTurn):
-            if self._failure is None:
-                self._failure = verdict.rejection
-            await _reject_guarded_turn(self.websocket, guarded, verdict.rejection, quota_settlements)
+            await self._refuse_turn(guarded, verdict.rejection, quota_settlements)
             return
         if guarded.pii_tokens:
             self._pii_tokens = {**self._pii_tokens, **guarded.pii_tokens}
