@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -71,7 +72,7 @@ def test_google_genai_provider_stream_iterator_skips_done_sentinel():
         response=DummyResponse(),
         model="gemini-2.5-pro",
         logging_obj=None,
-        generate_content_provider_config=None,
+        generate_content_provider_config=SimpleNamespace(stream_event_error=lambda chunk: None),
         litellm_metadata={},
         custom_llm_provider="vertex_ai",
         request_body={},
@@ -93,7 +94,7 @@ async def test_async_google_genai_provider_stream_iterator_skips_done_sentinel()
         response=DummyResponse(),
         model="gemini-2.5-pro",
         logging_obj=None,
-        generate_content_provider_config=None,
+        generate_content_provider_config=SimpleNamespace(stream_event_error=lambda chunk: None),
         litellm_metadata={},
         custom_llm_provider="vertex_ai",
         request_body={},

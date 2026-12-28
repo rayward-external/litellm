@@ -741,7 +741,9 @@ class TestManagedWebSocketHandlerIntegration:
                 managed_file_id: {"deployment-a": "file-on-a", "deployment-b": "file-on-b"},
                 uploaded_for_a_only: {"deployment-a": "other-file-on-a"},
             }
-            return GuardedResponsesWsFrame(frame=frame, model_file_id_mapping=mapping if managed_file_id in frame else {})
+            return GuardedResponsesWsFrame(
+                frame=frame, model_file_id_mapping=mapping if managed_file_id in frame else {}
+            )
 
         file_turn: Final = {
             "type": "response.create",
@@ -4045,9 +4047,7 @@ class TestWebSocketTurnAdmission:
     # the dynamically-selected "changed-tests" job, which still runs this file whole whenever a sync
     # changes it. This in-file marker covers every job uniformly, same precedent as this suite's
     # other QUARANTINE markers.
-    @pytest.mark.skip(
-        reason="asserts stock (non-forked) metadata-forwarding behavior; see .github/fork-patches.txt"
-    )
+    @pytest.mark.skip(reason="asserts stock (non-forked) metadata-forwarding behavior; see .github/fork-patches.txt")
     @pytest.mark.asyncio
     async def test_managed_relay_sends_the_provider_only_the_metadata_each_turn_carries(
         self, monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter
@@ -6567,6 +6567,135 @@ class TestNativeWebSocketDeploymentDefaults:
         assert "input" not in call_kwargs
         assert "previous_response_id" not in call_kwargs
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("nested", (False, True), ids=("flat", "nested"))
+    @pytest.mark.parametrize(
+        "lite_key",
+        (
+            "ws_request_header_x_openai_internal_codex_responses_lite",
+            "WS_REQUEST_HEADER_X_OPENAI_INTERNAL_CODEX_RESPONSES_LITE",
+        ),
+    )
+    async def test_native_relay_drops_codex_s_responses_lite_marker_when_the_turn_goes_to_another_model(
+        self, monkeypatch: pytest.MonkeyPatch, nested: bool, lite_key: str
+    ) -> None:
+        other_metadata: Final = {
+            "x-codex-turn-metadata": "{}",
+            "ws_request_header_traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        }
+
+        sent: Final = await _native_relay_client_metadata(
+            monkeypatch,
+            frame_models=("gpt-6.1-terra", "gpt-6.1-terra"),
+            deployment_model="openai/gpt-5.5",
+            client_metadata={**other_metadata, lite_key: "true"},
+            nested=nested,
+        )
+
+        assert sent == [other_metadata, other_metadata]
+
+    @pytest.mark.asyncio
+    async def test_native_relay_keeps_codex_s_responses_lite_marker_for_the_model_the_frame_named(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client_metadata: Final = {
+            "x-codex-turn-metadata": "{}",
+            "ws_request_header_x_openai_internal_codex_responses_lite": "true",
+        }
+
+        sent: Final = await _native_relay_client_metadata(
+            monkeypatch,
+            frame_models=("gpt-6.3-astra", "gpt-6.3-astra"),
+            deployment_model="openai/gpt-6.3-astra",
+            client_metadata=client_metadata,
+            nested=False,
+        )
+
+        assert sent == [client_metadata, client_metadata]
+
+    @pytest.mark.asyncio
+    async def test_native_relay_keeps_codex_s_responses_lite_marker_on_a_turn_that_switches_models(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        codex_metadata: Final = {"x-codex-turn-metadata": "{}"}
+        client_metadata: Final = {
+            **codex_metadata,
+            "ws_request_header_x_openai_internal_codex_responses_lite": "true",
+        }
+
+        sent: Final = await _native_relay_client_metadata(
+            monkeypatch,
+            frame_models=("gpt-6.1-terra", "gpt-6.3-astra"),
+            deployment_model="openai/gpt-5.5",
+            client_metadata=client_metadata,
+            nested=False,
+        )
+
+        assert sent == [codex_metadata, client_metadata]
+
+    @pytest.mark.asyncio
+    async def test_native_relay_drops_codex_s_responses_lite_marker_on_a_turn_that_names_no_model(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        codex_metadata: Final = {"x-codex-turn-metadata": "{}"}
+
+        sent: Final = await _native_relay_client_metadata(
+            monkeypatch,
+            frame_models=("gpt-6.1-terra", None),
+            deployment_model="openai/gpt-5.5",
+            client_metadata={**codex_metadata, "ws_request_header_x_openai_internal_codex_responses_lite": "true"},
+            nested=False,
+        )
+
+        assert sent == [codex_metadata, codex_metadata]
+
+
+async def _native_relay_client_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    frame_models: tuple[str, str | None],
+    deployment_model: str,
+    client_metadata: Mapping[str, str],
+    nested: bool,
+) -> list[object]:
+    from unittest.mock import patch
+
+    from litellm import Router
+
+    monkeypatch.setenv("LITELLM_RUST", "false")
+    provider: Final = _ProviderResponsesSocket()
+
+    def frame(model: str | None, word: str) -> str:
+        request = {
+            **({} if model is None else {"model": model}),
+            "input": word,
+            "client_metadata": dict(client_metadata),
+        }
+        return json.dumps(
+            {"type": "response.create", "response": request} if nested else {"type": "response.create", **request}
+        )
+
+    router: Final = Router(
+        model_list=[
+            {
+                "model_name": "codex-target",
+                "litellm_params": {"model": deployment_model, "api_key": "<API_KEY>"},
+                "model_info": {"id": "ws-dep"},
+            }
+        ]
+    )
+    first_model, second_model = frame_models
+
+    with patch("websockets.connect", provider.connect):
+        await router._aresponses_websocket(
+            model="codex-target",
+            websocket=_ClientSocket(frame(second_model, "two")),
+            first_message=frame(first_model, "one"),
+        )
+
+    assert all("response" not in sent for sent in provider.sent)
+    return [sent["client_metadata"] for sent in provider.sent]
+
 
 class TestNativeWebSocketGuardrails:
     @pytest.mark.asyncio
@@ -7091,9 +7220,7 @@ class TestNativeWebSocketGuardrailMasking:
         # Collapsed to the flat shape (#689); nested instructions still masked.
         assert "response" not in obj
         assert obj["instructions"] == "email <EMAIL_ADDRESS_1>"
-        assert handler.request_data["metadata"]["pii_tokens"] == {
-            "<EMAIL_ADDRESS_1>": "alice@example.com"
-        }
+        assert handler.request_data["metadata"]["pii_tokens"] == {"<EMAIL_ADDRESS_1>": "alice@example.com"}
 
     @pytest.mark.asyncio
     async def test_mask_response_create_non_create_unchanged(self):
@@ -7293,9 +7420,7 @@ class TestNativeWebSocketGuardrailMasking:
         )
 
         masked = await handler._mask_response_create(
-            json.dumps(
-                {"type": "response.create", "response": {"model": "m", "input": "hi"}}
-            )
+            json.dumps({"type": "response.create", "response": {"model": "m", "input": "hi"}})
         )
         obj = json.loads(masked)
 
@@ -7429,9 +7554,7 @@ class TestNativeWebSocketGuardrailMasking:
         real_config = AzureOpenAIResponsesAPIConfig()
         mock_config = MagicMock(spec=AzureOpenAIResponsesAPIConfig)
         mock_config.supports_native_websocket.return_value = True
-        mock_config.get_websocket_url.return_value = (
-            "wss://myresource.cognitiveservices.azure.com/openai/v1/responses"
-        )
+        mock_config.get_websocket_url.return_value = "wss://myresource.cognitiveservices.azure.com/openai/v1/responses"
         mock_config.model_in_websocket_url.return_value = False
         mock_config.validate_environment.return_value = {}
         mock_config.sanitize_input_items.side_effect = real_config.sanitize_input_items

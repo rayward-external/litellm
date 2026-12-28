@@ -1,39 +1,35 @@
-"""Build standalone core or gateway distributions from shared repository sources."""
+"""Stage the sources of a standalone core or gateway distribution from the shared repository."""
 
-import argparse
+import re
 import shutil
 import subprocess
-import sys
-import tempfile
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final
 
-ROOT: Final = Path(__file__).resolve().parents[2]
 SOURCES: Final = (
     "litellm",
-    "litellm/rust",
-    "model_prices_and_context_window.json",
     "README.md",
     "LICENSE",
 )
+NATIVE_SOURCES: Final = ("litellm/rust", "model_prices_and_context_window.json", "LICENSE")
 PROXY_SOURCES: Final = (
     "litellm/proxy/auth/public_key.pem",
     "litellm/litellm_core_utils/tokenizers/anthropic_tokenizer.json",
 )
 
 IN_TREE_RUST_PATH: Final = "../../rust/"
+CHECKOUT_BACKEND: Final = 'build-backend = "build_backend"\nbackend-path = ["."]'
+ARCHIVE_BACKENDS: Final = MappingProxyType(
+    {"litellm-core": 'build-backend = "uv_build"', "litellm-proxy": 'build-backend = "maturin"'}
+)
 
 
-class BuildOptions(argparse.Namespace):
-    package: str
-    out_dir: Path
-    sdist_only: bool
-
-
-def stage_core_distribution(source: Path, destination: Path, *, package: str = "litellm-core") -> None:
+def stage_standalone_distribution(source: Path, destination: Path, *, package: str = "litellm-core") -> None:
     version: Final = subprocess.run(
         ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
     ).stdout.strip()
+    sources: Final = SOURCES if package == "litellm-core" else NATIVE_SOURCES
     ignored: Final = frozenset(
         source / name
         for name in subprocess.run(
@@ -47,7 +43,7 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
                 "--directory",
                 "-z",
                 "--",
-                *SOURCES,
+                *sources,
             ],
             cwd=source,
             check=True,
@@ -84,7 +80,8 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
         )
 
     destination.mkdir(parents=True, exist_ok=True)
-    for name, path in ((name, source / name) for name in SOURCES if package == "litellm-core" or name != "litellm"):
+    for name in sources:
+        path: Final = source / name
         if path.is_dir():
             shutil.copytree(
                 path,
@@ -93,40 +90,21 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
             )
         else:
             shutil.copy2(path, destination / name)
-    template: Final = (source / "litellm" / "packaging" / package / "pyproject.toml").read_text()
+    checkout_manifest: Final = (source / "litellm" / "packaging" / package / "pyproject.toml").read_text()
+    if CHECKOUT_BACKEND not in checkout_manifest:
+        raise SystemExit(
+            f"packaging/{package}/pyproject.toml must keep " + CHECKOUT_BACKEND.replace("\n", " directly above ")
+        )
+    template: Final = checkout_manifest.replace(CHECKOUT_BACKEND, ARCHIVE_BACKENDS[package])
     if package == "litellm-proxy" and IN_TREE_RUST_PATH not in template:
         raise SystemExit(f"packaging/{package}/pyproject.toml no longer points at {IN_TREE_RUST_PATH}")
-    metadata: Final = template.replace(IN_TREE_RUST_PATH, "litellm/rust/")
+    metadata: Final = (
+        re.sub(r'"litellm-runtime==[^"]+"', f'"litellm-runtime=={version}"', template)
+        if package == "litellm-core"
+        else template.replace(IN_TREE_RUST_PATH, "litellm/rust/")
+    )
     (destination / "pyproject.toml").write_text(metadata)
     for name in PROXY_SOURCES if package == "litellm-proxy" else ():
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, destination / name)
     subprocess.run(["uv", "version", version, "--frozen"], cwd=destination, check=True)
-
-
-def build_core_distribution(output: Path, *, sdist_only: bool = False, package: str = "litellm-core") -> None:
-    output_path: Final = output.resolve()
-    with tempfile.TemporaryDirectory(prefix="litellm-core-") as temporary:
-        stage: Final = Path(temporary)
-        stage_core_distribution(ROOT, stage, package=package)
-        subprocess.run(
-            ["uv", "build", "--python", sys.executable, "--out-dir", str(output_path)]
-            + (["--sdist"] if sdist_only else []),
-            cwd=stage,
-            check=True,
-        )
-
-
-def main() -> None:
-    parser: Final = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--package", choices=("litellm-core", "litellm-proxy"), default="litellm-core")
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "dist/core")
-    parser.add_argument(
-        "--sdist-only", action="store_true", help="Build only the source archive, without compiling a wheel"
-    )
-    args: Final = parser.parse_args(namespace=BuildOptions())
-    build_core_distribution(Path(args.out_dir), sdist_only=args.sdist_only, package=args.package)
-
-
-if __name__ == "__main__":
-    main()

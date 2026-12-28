@@ -17,6 +17,7 @@ on:
       - "litellm/rust/**"
       - "model_prices_and_context_window.json"
       - "litellm/rust_bridge/**"
+      - "litellm/packaging/litellm-runtime/**"
       - "litellm/scripts/generate_trace_types.py"
       - "litellm/scripts/trace_codegen/**"
       - "litellm/scripts/lens_assets/**"
@@ -131,12 +132,6 @@ jobs:
         with:
           version: "0.10.9"
 
-      - name: Install Python dependencies for the bridge tests
-        working-directory: .
-        run: |
-          uv sync --frozen --no-install-project
-          echo "PYTHONPATH=$PWD/.venv/lib/$(ls .venv/lib)/site-packages" >> "$GITHUB_ENV"
-
       - run: rustup toolchain install --no-self-update
 
       - uses: taiki-e/install-action@d438492cf8a250514fa2d34b30bc3c0dc37c65ff # v2.87.8
@@ -160,6 +155,12 @@ jobs:
       - name: Build uncached when sccache setup failed
         if: steps.sccache.outcome != 'success'
         run: echo "RUSTC_WRAPPER=" >> "$GITHUB_ENV"
+
+      - name: Install Python dependencies for the bridge tests
+        working-directory: .
+        run: |
+          MATURIN_PEP517_ARGS="--profile dev" uv sync --frozen --no-install-project --no-editable
+          echo "PYTHONPATH=$PWD/.venv/lib/$(ls .venv/lib)/site-packages" >> "$GITHUB_ENV"
 
       - name: Check generated trace contracts
         working-directory: .
@@ -266,7 +267,7 @@ jobs:
         if: steps.sccache.outcome != 'success'
         run: echo "RUSTC_WRAPPER=" >> "$GITHUB_ENV"
 
-      - run: uv build --wheel --out-dir dist
+      - run: uv build --package litellm-runtime --wheel --out-dir dist
 
       - run: python .github/scripts/verify_linux_native_wheel.py dist/*.whl
         env:
@@ -280,10 +281,10 @@ jobs:
         continue-on-error: true
 
       - name: Run pytest tests/test_litellm_rust with the compiled extension
-        run: make test-rust-extension
+        run: make test-rust-extension RUNTIME_WHEEL="$(realpath dist/litellm_runtime-*.whl)"
 
       - run: >-
-          uv build --wheel --out-dir panic-dist
+          uv build --package litellm-runtime --wheel --out-dir panic-dist
           --config-setting "maturin.build-args=--features panic-test,extension-module"
 
       - run: python .github/scripts/smoke_test_native_wheel.py panic-dist/*.whl
