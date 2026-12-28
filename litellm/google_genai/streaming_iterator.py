@@ -356,20 +356,6 @@ class AsyncGoogleGenAIGenerateContentStreamingIterator(BaseGoogleGenAIGenerateCo
             return prefetched
         try:
             chunk: Final = await _anext_google_genai_sse_chunk(self.stream_iterator)
-            if self.litellm_logging_obj.completion_start_time is None:
-                self.litellm_logging_obj.update_completion_start_time(completion_start_time=datetime.now())
-            self.collected_chunks.append(chunk)
-            failure: Final = self._stream_failure(chunk, self.generate_content_provider_config)
-            if failure is not None:
-                _ = spawn_logging_task(
-                    asyncio.get_running_loop(),
-                    self.litellm_logging_obj.dispatch_failure_handlers(
-                        failure, "".join(traceback.format_exception(failure)), prefer_async_handlers=True
-                    ),
-                    task_name="Google GenAI stream failure log",
-                )
-                raise failure
-            return chunk
         except StopAsyncIteration:
             await self._handle_async_streaming_logging()
             raise StopAsyncIteration
@@ -379,6 +365,16 @@ class AsyncGoogleGenAIGenerateContentStreamingIterator(BaseGoogleGenAIGenerateCo
         if self.litellm_logging_obj is not None and self.litellm_logging_obj.completion_start_time is None:
             self.litellm_logging_obj.update_completion_start_time(completion_start_time=datetime.now())
         self.collected_chunks.append(chunk)
+        failure: Final = self._stream_failure(chunk, self.generate_content_provider_config)
+        if failure is not None:
+            _ = spawn_logging_task(
+                asyncio.get_running_loop(),
+                self.litellm_logging_obj.dispatch_failure_handlers(
+                    failure, "".join(traceback.format_exception(failure)), prefer_async_handlers=True
+                ),
+                task_name="Google GenAI stream failure log",
+            )
+            raise failure
         return chunk
 
     def close(self) -> None:

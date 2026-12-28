@@ -4016,6 +4016,9 @@ class ResponsesWebSocketStreaming:
         - Collapses a nested ``{"response": {...}}`` envelope to the flat wire
           shape the native WS pass-through requires (always applied). See
           ``_flatten_response_create``.
+        - Collapses a nested ``{"response": {...}}`` envelope to the flat wire
+          shape the native WS pass-through requires (always applied). See
+          ``_flatten_response_create``.
         - Fills the deployment's ``litellm_params`` request defaults into the
           frame the way the HTTP ``/v1/responses`` path does: client-set keys
           win, ``extra_body`` entries override.
@@ -4024,6 +4027,9 @@ class ResponsesWebSocketStreaming:
         - Drops Codex's Responses-Lite marker from ``client_metadata`` when
           the frame names the socket's opening model and the gateway sends
           the turn to another model.
+        - Strips provider-rejected input fields via the backend provider
+          config's ``sanitize_input_items`` (always applied). See
+          ``_sanitize_input_items``.
         - Walks the ``input`` and ``instructions`` fields, calls ``check_pii``
           on every text block, and stores the resulting ``pii_tokens`` map in
           ``self.request_data["metadata"]`` for later unmasking.
@@ -4037,6 +4043,12 @@ class ResponsesWebSocketStreaming:
 
         if parsed.get("type") != "response.create":
             return message
+
+        # FIRST: collapse a nested {"response": {...}} envelope to the flat
+        # shape the provider's socket accepts, so every step below (and the
+        # frame actually forwarded) sees one shape. See
+        # _flatten_response_create.
+        flattened: Final = self._flatten_response_create(parsed)
 
         named_model: Final = _frame_model(parsed)
         client_model: Final = self._opening_model if named_model is None else named_model
@@ -4052,7 +4064,11 @@ class ResponsesWebSocketStreaming:
             keeps_responses_lite=not self._resends_opening_model_elsewhere(client_model),
         )
         msg_obj: Final = authorized_obj if upstream_obj is None else upstream_obj
-        frame_modified: Final = model_modified or upstream_obj is not None or defaults_applied
+        # Always strip provider-rejected input fields, even when PII masking is off.
+        input_sanitized: Final = self._sanitize_input_items(msg_obj)
+        frame_modified: Final = (
+            flattened or model_modified or upstream_obj is not None or defaults_applied or input_sanitized
+        )
 
         if not self.guardrail_callbacks:
             return json.dumps(msg_obj) if frame_modified else message

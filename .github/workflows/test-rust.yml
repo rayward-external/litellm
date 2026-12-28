@@ -144,6 +144,18 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # Fork: sccache is only a compiler cache, so a failed download builds uncached (.github/fork-patches.txt).
+      - name: Set up sccache
+        id: sccache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a
+        with:
+          version: "v0.18.0"
+
+      - name: Build uncached when sccache setup failed
+        if: steps.sccache.outcome != 'success'
+        run: echo "RUSTC_WRAPPER=" >> "$GITHUB_ENV"
+
       - name: Install Python dependencies for the bridge tests
         working-directory: .
         run: |
@@ -242,6 +254,18 @@ jobs:
           workspaces: litellm/rust
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Fork: sccache is only a compiler cache, so a failed download builds uncached (.github/fork-patches.txt).
+      - name: Set up sccache
+        id: sccache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a
+        with:
+          version: "v0.18.0"
+
+      - name: Build uncached when sccache setup failed
+        if: steps.sccache.outcome != 'success'
+        run: echo "RUSTC_WRAPPER=" >> "$GITHUB_ENV"
 
       - run: uv build --package litellm-runtime --wheel --out-dir dist
 
