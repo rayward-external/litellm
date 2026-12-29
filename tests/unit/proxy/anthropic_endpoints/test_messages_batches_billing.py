@@ -8,7 +8,8 @@ create leg.
 """
 
 import json
-from datetime import datetime, timezone
+import threading
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -309,6 +310,154 @@ async def test_bedrock_create_records_billing_row(monkeypatch):
     assert payload["id"].startswith("msgbatch_bedrock_abc123xyz_")
     prisma.upsert.assert_awaited_once()
     assert prisma.upsert.await_args.kwargs["data"]["create"]["model_object_id"] == JOB_ARN
+
+
+def _router_with(*deployments):
+    return SimpleNamespace(registry=lambda: SimpleNamespace(deployments=lambda: list(deployments)))
+
+
+async def _create(monkeypatch, body, upstream_enabled="false", denied=()):
+    """Create with the Anthropic leg set by `upstream_enabled` (None = unset) for a key
+    that may not call `denied`; returns (response, upstream + AWS calls)."""
+    monkeypatch.delenv(mb._UPSTREAM_ENABLED_ENV, raising=False)
+    if upstream_enabled is not None:
+        monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, upstream_enabled)
+    monkeypatch.setattr(mb, "_get_llm_router", lambda: _router_with(_bedrock_deployment()))
+    calls = []
+
+    async def _fake_read_body(request):
+        return body
+
+    async def _fake_check_model_access(models, user_api_key_dict):
+        return mb._anthropic_error(403, "permission_error", "denied") if set(models) & set(denied) else None
+
+    async def _fake_call(*args, **_kwargs):
+        calls.append(args)
+        return SimpleNamespace(status_code=500, text="", body=b"{}")
+
+    monkeypatch.setattr(mb, "_read_request_body", _fake_read_body)
+    monkeypatch.setattr(mb, "_check_model_access", _fake_check_model_access)
+    monkeypatch.setattr(mb, "_forward_upstream", _fake_call)
+    monkeypatch.setattr(mb, "_aws_call", _fake_call)
+    return await mb.create_message_batch(MagicMock(), MagicMock(), _auth()), calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        (
+            {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]},
+            ["batch is not available for claude-opus-4-7", "Models with batch: claude-opus-4-6."],
+        ),
+        (_create_body(5), ["a batch for claude-opus-4-6 needs at least 100 requests; got 5"]),
+        (
+            {
+                "requests": [
+                    {"custom_id": m, "params": {"model": m, "max_tokens": 8, "messages": []}}
+                    for m in ("claude-opus-4-6", "claude-opus-4-7")
+                ]
+            },
+            ["must use the same model", "claude-opus-4-6, claude-opus-4-7"],
+        ),
+    ],
+    ids=["model-without-batch", "too-few-requests", "mixed-models"],
+)
+async def test_create_without_a_route_says_why_when_upstream_is_off(monkeypatch, body, expected):
+    response, calls = await _create(monkeypatch, body)
+    error = json.loads(response.body)["error"]
+    assert response.status_code == 400
+    assert error["type"] == "invalid_request_error"
+    assert all(part in error["message"] for part in expected), error["message"]
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_no_route_error_suggests_only_models_the_key_may_call(monkeypatch):
+    body = {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]}
+    response, _calls = await _create(monkeypatch, body, denied=("claude-opus-4-6",))
+    message = json.loads(response.body)["error"]["message"]
+    assert "batch is not available for claude-opus-4-7" in message
+    assert "claude-opus-4-6" not in message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("upstream_enabled", [None, "true"])
+async def test_create_without_a_route_goes_to_anthropic_by_default(monkeypatch, upstream_enabled):
+    body = {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]}
+    monkeypatch.delenv(mb._REQUIRE_BILLING_ENV, raising=False)
+    _response, calls = await _create(monkeypatch, body, upstream_enabled=upstream_enabled)
+    assert [call[1:3] for call in calls] == [("POST", "/v1/messages/batches")]
+
+
+@pytest.mark.parametrize("value, enabled", [(None, True), ("", True), ("true", True), ("false", False), ("0", False)])
+def test_upstream_leg_is_on_unless_switched_off(monkeypatch, value, enabled):
+    monkeypatch.delenv(mb._UPSTREAM_ENABLED_ENV, raising=False)
+    if value is not None:
+        monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, value)
+    assert mb._upstream_batches_enabled() is enabled
+
+
+@pytest.mark.parametrize(
+    "service, needed",
+    [
+        ("s3", {"s3:PutObject", "s3:GetObject", "s3:DeleteObject"}),
+        (
+            "bedrock",
+            {
+                "bedrock:CreateModelInvocationJob",
+                "bedrock:GetModelInvocationJob",
+                "bedrock:StopModelInvocationJob",
+                "iam:PassRole",
+            },
+        ),
+    ],
+)
+def test_assumed_role_session_allows_every_call_the_route_makes(monkeypatch, service, needed):
+    """The session policy caps the role: under the default one, staging the input was a 403."""
+    sts = MagicMock()
+    sts.assume_role_with_web_identity.return_value = {
+        "Credentials": {
+            "AccessKeyId": "k",
+            "SecretAccessKey": "s",
+            "SessionToken": "t",
+            "Expiration": datetime.now(timezone.utc) + timedelta(hours=1),
+        },
+        "PackedPolicySize": 0,
+    }
+    monkeypatch.setattr("boto3.client", lambda *_args, **_kwargs: sts)
+    monkeypatch.setattr("litellm.llms.bedrock.base_aws_llm.get_secret", lambda *_args, **_kwargs: "jwt")
+    aws_params = {
+        "aws_role_name": f"arn:aws:iam::123456789012:role/session-policy-{service}",
+        "aws_web_identity_token": "/path/to/token",
+        "aws_session_name": "test-session",
+    }
+    mb._sign("PUT", "https://example.com/key", "body", service, aws_params, "us-west-2")
+    policy = json.loads(sts.assume_role_with_web_identity.call_args.kwargs["Policy"])
+    assert needed <= {action for statement in policy["Statement"] for action in statement["Action"]}
+
+
+@pytest.mark.asyncio
+async def test_aws_signing_runs_off_the_event_loop(monkeypatch):
+    """A cold credential fetch is a blocking STS call; on the loop it stalls every request."""
+    signed_on = []
+
+    def _fake_sign(*_args):
+        signed_on.append(threading.get_ident())
+        return {}, None
+
+    async def _fake_request(*_args, **_kwargs):
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(mb, "_sign", _fake_sign)
+    monkeypatch.setattr(
+        mb,
+        "get_async_httpx_client",
+        lambda **_kwargs: SimpleNamespace(client=SimpleNamespace(request=_fake_request)),
+    )
+    response = await mb._aws_call("GET", "https://example.com", None, "bedrock", {}, "us-west-2")
+    assert response.status_code == 200
+    assert signed_on and signed_on[0] != threading.get_ident()
 
 
 @pytest.mark.asyncio

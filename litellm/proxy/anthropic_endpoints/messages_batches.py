@@ -11,7 +11,10 @@ Routing rule (stateless):
     litellm_params.model == "bedrock/<us. inference profile>", model_info.mode
     == "batch"), the batch becomes a Bedrock CreateModelInvocationJob (input
     JSONL staged to the deployment's s3_bucket_name). Otherwise the body is
-    forwarded verbatim to the Anthropic API upstream.
+    forwarded verbatim to the Anthropic API upstream, unless
+    ANTHROPIC_BATCHES_UPSTREAM_ENABLED=false: a proxy whose Anthropic account
+    does not serve batches then refuses the create itself and says why (no batch
+    route for the model, too few requests, or mixed models).
   * RETRIEVE / RESULTS / CANCEL — dispatched purely on the id prefix:
     "msgbatch_bedrock_<jobid>" ids are Bedrock jobs (job ARN reconstructed from
     the deployment's aws_batch_role_arn account + region — no DB row needed);
@@ -60,14 +63,15 @@ poller has recorded, not a live provider poll; RETRIEVE /{id} gives the live
 status.
 """
 
+import asyncio
 import datetime
 import hashlib
 import json
 import os
 import re
 import uuid
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Collection, Mapping
+from typing import Any, Final
 from urllib.parse import quote as _url_quote
 
 import httpx
@@ -77,6 +81,10 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from litellm._logging import verbose_proxy_logger
 from litellm.litellm_core_utils.aws_partition import get_aws_arn_prefix, get_aws_dns_suffix
 from litellm.llms.bedrock.base_aws_llm import BaseAWSLLM
+from litellm.llms.bedrock.web_identity_session_policy import (
+    BEDROCK_BATCHES_SESSION_POLICY,
+    BEDROCK_FILES_SESSION_POLICY,
+)
 from litellm.llms.custom_httpx.http_handler import get_async_httpx_client
 from litellm.proxy._types import LitellmUserRoles, UserAPIKeyAuth
 from litellm.proxy.auth.user_api_key_auth import user_api_key_auth
@@ -101,6 +109,9 @@ _CUSTOM_ID_PATTERN = re.compile(r"\A[a-zA-Z0-9_-]{1,64}\Z")
 # jobs under other prefixes still serve results — they just can't be priced.
 _S3_INPUT_PREFIX = f"{BEDROCK_MANAGED_S3_UPLOAD_PREFIX}anthropic-messages-batches/"
 _S3_OUTPUT_PREFIX = f"{BEDROCK_MANAGED_S3_OUTPUT_PREFIX}anthropic-messages-batches/"
+# Bedrock's fixed floor on records per model-invocation job.
+_BEDROCK_MIN_RECORDS: Final = 100
+_UPSTREAM_ENABLED_ENV: Final = "ANTHROPIC_BATCHES_UPSTREAM_ENABLED"
 _EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
 
@@ -124,6 +135,12 @@ def _get_llm_router():
     return llm_router
 
 
+def _is_bedrock_batch_deployment(deployment: Mapping[str, Any]) -> bool:
+    litellm_params: Final[Mapping[str, object]] = deployment.get("litellm_params") or {}
+    model_info: Final[Mapping[str, object]] = deployment.get("model_info") or {}
+    return str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch"
+
+
 def _find_bedrock_batch_deployment(model: str) -> dict[str, Any] | None:
     """Return the router deployment dict backing Bedrock batch for `model`.
 
@@ -138,11 +155,56 @@ def _find_bedrock_batch_deployment(model: str) -> dict[str, Any] | None:
     for deployment in llm_router.registry().deployments() or []:
         if deployment.get("model_name") not in wanted:
             continue
-        litellm_params = deployment.get("litellm_params") or {}
-        model_info = deployment.get("model_info") or {}
-        if str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch":
+        if _is_bedrock_batch_deployment(deployment):
             return deployment
     return None
+
+
+def _bedrock_batch_model_names() -> tuple[str, ...]:
+    """Client-facing names a Bedrock batch deployment serves, sorted."""
+    llm_router: Final = _get_llm_router()
+    if llm_router is None:
+        return ()
+    names: Final = frozenset(
+        str(deployment.get("model_name", "")).removesuffix("-batch")
+        for deployment in llm_router.registry().deployments() or ()
+        if _is_bedrock_batch_deployment(deployment)
+    )
+    return tuple(sorted(names))
+
+
+def _upstream_batches_enabled() -> bool:
+    """Whether a create with no Bedrock route may run on the Anthropic API.
+    On unless the operator turns it off."""
+    return os.getenv(_UPSTREAM_ENABLED_ENV, "").strip().lower() not in ("0", "false", "no")
+
+
+def _no_batch_route_error(models: Collection[str], total_requests: int, available: Collection[str]) -> JSONResponse:
+    """Say why this batch cannot run here and what would. Never swaps the model.
+    `available` is the batch models THIS key may call, so no suggestion is a 403."""
+    if len(models) > 1:
+        return _anthropic_error(
+            400,
+            "invalid_request_error",
+            f"all requests in a batch must use the same model on this gateway; got {', '.join(sorted(models))}",
+        )
+    model: Final = next(iter(models))
+    if _find_bedrock_batch_deployment(model) is not None:
+        return _anthropic_error(
+            400,
+            "invalid_request_error",
+            f"a batch for {model} needs at least {_BEDROCK_MIN_RECORDS} requests; got {total_requests}. "
+            "Add requests, or send them to /v1/messages.",
+        )
+    supported: Final = (
+        f"Models with batch: {', '.join(available)}." if available else "No model this key can call has batch here."
+    )
+    return _anthropic_error(
+        400,
+        "invalid_request_error",
+        f"batch is not available for {model} on this gateway. {supported} "
+        "The model was not changed for you; use /v1/messages to keep it.",
+    )
 
 
 def _any_bedrock_batch_deployment() -> dict[str, Any] | None:
@@ -153,9 +215,7 @@ def _any_bedrock_batch_deployment() -> dict[str, Any] | None:
     if llm_router is None:
         return None
     for deployment in llm_router.registry().deployments() or []:
-        litellm_params = deployment.get("litellm_params") or {}
-        model_info = deployment.get("model_info") or {}
-        if str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch":
+        if _is_bedrock_batch_deployment(deployment):
             return deployment
     return None
 
@@ -189,7 +249,12 @@ def _bedrock_context(deployment: dict[str, Any]) -> dict[str, str]:
 
 # ── SigV4 helpers (same pattern as bedrock files/batches transformations) ────
 
-_aws = BaseAWSLLM()
+# An assumed web-identity role is cut down to the signer's session policy, and
+# the default one allows neither S3 nor batch jobs.
+_SIGNERS: Final[Mapping[str, BaseAWSLLM]] = {
+    "s3": BaseAWSLLM(web_identity_session_policy=BEDROCK_FILES_SESSION_POLICY),
+    "bedrock": BaseAWSLLM(web_identity_session_policy=BEDROCK_BATCHES_SESSION_POLICY),
+}
 
 
 def _sign(
@@ -203,7 +268,7 @@ def _sign(
     from botocore.auth import SigV4Auth
     from botocore.awsrequest import AWSRequest
 
-    credentials = _aws.get_credentials(
+    credentials = _SIGNERS[service].get_credentials(
         aws_access_key_id=aws_params.get("aws_access_key_id"),
         aws_secret_access_key=aws_params.get("aws_secret_access_key"),
         aws_session_token=aws_params.get("aws_session_token"),
@@ -231,7 +296,9 @@ async def _aws_call(
     aws_params: dict[str, Any],
     region: str,
 ) -> httpx.Response:
-    headers, payload = _sign(method, url, body, service, aws_params, region)
+    # Off the event loop: a cold credential fetch is a blocking STS round trip,
+    # and signing hashes the whole staged JSONL.
+    headers, payload = await asyncio.to_thread(_sign, method, url, body, service, aws_params, region)
     client = get_async_httpx_client(llm_provider=httpxSpecialProvider.PassThroughEndpoint, params={"timeout": 120.0})
     return await client.client.request(method, url, headers=headers, content=payload)
 
@@ -976,6 +1043,7 @@ async def create_message_batch(
     requests_list = body.get("requests")
     if not isinstance(requests_list, list) or not requests_list:
         return _anthropic_error(400, "invalid_request_error", "requests: must be a non-empty array")
+    total_requests: Final = len(requests_list)
 
     # Translate each request's reasoning_effort into the model's native thinking
     # shape BEFORE either leg forwards it (upstream Anthropic rejects the raw
@@ -995,10 +1063,21 @@ async def create_message_batch(
     if denied is not None:
         return denied
     single_model = next(iter(models)) if len(models) == 1 else None
-    # Bedrock enforces a fixed 100-record minimum per invocation job, so small
-    # batches take the Anthropic-native leg even for Bedrock-batch-backed
-    # models (same models, same 50% batch rate — just a different backend).
-    deployment = _find_bedrock_batch_deployment(single_model) if single_model and len(requests_list) >= 100 else None
+    # Bedrock enforces a fixed minimum per invocation job, so small batches take
+    # the Anthropic-native leg even for Bedrock-batch-backed models (same models,
+    # same 50% batch rate — just a different backend).
+    deployment = (
+        _find_bedrock_batch_deployment(single_model)
+        if single_model and total_requests >= _BEDROCK_MIN_RECORDS
+        else None
+    )
+    if deployment is None and not _upstream_batches_enabled():
+        available: Final = [
+            name
+            for name in _bedrock_batch_model_names()
+            if await _check_model_access([name], user_api_key_dict) is None
+        ]
+        return _no_batch_route_error(models, total_requests, available)
     if deployment is None:
         # Mixed-model batches, sub-100-record batches, and models without a
         # Bedrock batch backend run on the Anthropic API upstream (which
@@ -1012,7 +1091,7 @@ async def create_message_batch(
             return refused
         response = await _forward_upstream(request, "POST", "/v1/messages/batches", json.dumps(body).encode())
         upstream_batch_id: str | None = None
-        upstream_total = len(requests_list)
+        upstream_total = total_requests
         if response.status_code == 200:
             try:
                 payload = json.loads(response.body)
@@ -1063,7 +1142,7 @@ async def create_message_batch(
         return response
 
     # ── Bedrock leg ──
-    custom_ids: list[str] = []
+    custom_ids: Final[set[str]] = set()  # mutable-ok: seen-ids accumulator for the duplicate check
     records: list[str] = []
     for item in requests_list:
         custom_id = str(item.get("custom_id", ""))
@@ -1074,7 +1153,7 @@ async def create_message_batch(
             )
         if custom_id in custom_ids:
             return _anthropic_error(400, "invalid_request_error", f"duplicate custom_id: {custom_id!r}")
-        custom_ids.append(custom_id)
+        custom_ids.add(custom_id)
         params.pop("model", None)
         params.pop("stream", None)
         params.setdefault("anthropic_version", "bedrock-2023-05-31")
