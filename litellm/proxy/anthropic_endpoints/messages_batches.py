@@ -131,6 +131,12 @@ def _get_llm_router():
     return llm_router
 
 
+def _is_bedrock_batch_deployment(deployment: Mapping[str, Any]) -> bool:
+    litellm_params: Final[Mapping[str, object]] = deployment.get("litellm_params") or {}
+    model_info: Final[Mapping[str, object]] = deployment.get("model_info") or {}
+    return str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch"
+
+
 def _find_bedrock_batch_deployment(model: str) -> dict[str, Any] | None:
     """Return the router deployment dict backing Bedrock batch for `model`.
 
@@ -145,9 +151,7 @@ def _find_bedrock_batch_deployment(model: str) -> dict[str, Any] | None:
     for deployment in llm_router.registry().deployments() or []:
         if deployment.get("model_name") not in wanted:
             continue
-        litellm_params = deployment.get("litellm_params") or {}
-        model_info = deployment.get("model_info") or {}
-        if str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch":
+        if _is_bedrock_batch_deployment(deployment):
             return deployment
     return None
 
@@ -160,8 +164,7 @@ def _bedrock_batch_model_names() -> tuple[str, ...]:
     names: Final = frozenset(
         str(deployment.get("model_name", "")).removesuffix("-batch")
         for deployment in llm_router.registry().deployments() or ()
-        if str((deployment.get("litellm_params") or {}).get("model", "")).startswith("bedrock/")
-        and (deployment.get("model_info") or {}).get("mode") == "batch"
+        if _is_bedrock_batch_deployment(deployment)
     )
     return tuple(sorted(names))
 
@@ -208,9 +211,7 @@ def _any_bedrock_batch_deployment() -> dict[str, Any] | None:
     if llm_router is None:
         return None
     for deployment in llm_router.registry().deployments() or []:
-        litellm_params = deployment.get("litellm_params") or {}
-        model_info = deployment.get("model_info") or {}
-        if str(litellm_params.get("model", "")).startswith("bedrock/") and model_info.get("mode") == "batch":
+        if _is_bedrock_batch_deployment(deployment):
             return deployment
     return None
 
@@ -1033,6 +1034,7 @@ async def create_message_batch(
     requests_list = body.get("requests")
     if not isinstance(requests_list, list) or not requests_list:
         return _anthropic_error(400, "invalid_request_error", "requests: must be a non-empty array")
+    total_requests: Final = len(requests_list)
 
     # Translate each request's reasoning_effort into the model's native thinking
     # shape BEFORE either leg forwards it (upstream Anthropic rejects the raw
@@ -1057,11 +1059,11 @@ async def create_message_batch(
     # same 50% batch rate — just a different backend).
     deployment = (
         _find_bedrock_batch_deployment(single_model)
-        if single_model and len(requests_list) >= _BEDROCK_MIN_RECORDS
+        if single_model and total_requests >= _BEDROCK_MIN_RECORDS
         else None
     )
     if deployment is None and not _upstream_batches_enabled():
-        return _no_batch_route_error(models, len(requests_list))
+        return _no_batch_route_error(models, total_requests)
     if deployment is None:
         # Mixed-model batches, sub-100-record batches, and models without a
         # Bedrock batch backend run on the Anthropic API upstream (which
@@ -1075,7 +1077,7 @@ async def create_message_batch(
             return refused
         response = await _forward_upstream(request, "POST", "/v1/messages/batches", json.dumps(body).encode())
         upstream_batch_id: str | None = None
-        upstream_total = len(requests_list)
+        upstream_total = total_requests
         if response.status_code == 200:
             try:
                 payload = json.loads(response.body)
