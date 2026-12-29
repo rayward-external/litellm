@@ -316,9 +316,12 @@ def _router_with(*deployments):
     return SimpleNamespace(registry=lambda: SimpleNamespace(deployments=lambda: list(deployments)))
 
 
-async def _create_with_upstream_off(monkeypatch, body):
-    """Create with the Anthropic leg switched off; returns (response, upstream + AWS calls)."""
-    monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, "false")
+async def _create(monkeypatch, body, upstream_enabled="false", denied=()):
+    """Create with the Anthropic leg set by `upstream_enabled` (None = unset) for a key
+    that may not call `denied`; returns (response, upstream + AWS calls)."""
+    monkeypatch.delenv(mb._UPSTREAM_ENABLED_ENV, raising=False)
+    if upstream_enabled is not None:
+        monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, upstream_enabled)
     monkeypatch.setattr(mb, "_get_llm_router", lambda: _router_with(_bedrock_deployment()))
     calls = []
 
@@ -326,7 +329,7 @@ async def _create_with_upstream_off(monkeypatch, body):
         return body
 
     async def _fake_check_model_access(models, user_api_key_dict):
-        return None
+        return mb._anthropic_error(403, "permission_error", "denied") if set(models) & set(denied) else None
 
     async def _fake_call(*args, **_kwargs):
         calls.append(args)
@@ -361,12 +364,30 @@ async def _create_with_upstream_off(monkeypatch, body):
     ids=["model-without-batch", "too-few-requests", "mixed-models"],
 )
 async def test_create_without_a_route_says_why_when_upstream_is_off(monkeypatch, body, expected):
-    response, calls = await _create_with_upstream_off(monkeypatch, body)
+    response, calls = await _create(monkeypatch, body)
     error = json.loads(response.body)["error"]
     assert response.status_code == 400
     assert error["type"] == "invalid_request_error"
     assert all(part in error["message"] for part in expected), error["message"]
     assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_no_route_error_suggests_only_models_the_key_may_call(monkeypatch):
+    body = {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]}
+    response, _calls = await _create(monkeypatch, body, denied=("claude-opus-4-6",))
+    message = json.loads(response.body)["error"]["message"]
+    assert "batch is not available for claude-opus-4-7" in message
+    assert "claude-opus-4-6" not in message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("upstream_enabled", [None, "true"])
+async def test_create_without_a_route_goes_to_anthropic_by_default(monkeypatch, upstream_enabled):
+    body = {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]}
+    monkeypatch.delenv(mb._REQUIRE_BILLING_ENV, raising=False)
+    _response, calls = await _create(monkeypatch, body, upstream_enabled=upstream_enabled)
+    assert [call[1:3] for call in calls] == [("POST", "/v1/messages/batches")]
 
 
 @pytest.mark.parametrize("value, enabled", [(None, True), ("", True), ("true", True), ("false", False), ("0", False)])

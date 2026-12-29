@@ -175,8 +175,9 @@ def _upstream_batches_enabled() -> bool:
     return os.getenv(_UPSTREAM_ENABLED_ENV, "").strip().lower() not in ("0", "false", "no")
 
 
-def _no_batch_route_error(models: Collection[str], total_requests: int) -> JSONResponse:
-    """Say why this batch cannot run here and what would. Never swaps the model."""
+def _no_batch_route_error(models: Collection[str], total_requests: int, available: Collection[str]) -> JSONResponse:
+    """Say why this batch cannot run here and what would. Never swaps the model.
+    `available` is the batch models THIS key may call, so no suggestion is a 403."""
     if len(models) > 1:
         return _anthropic_error(
             400,
@@ -191,9 +192,8 @@ def _no_batch_route_error(models: Collection[str], total_requests: int) -> JSONR
             f"a batch for {model} needs at least {_BEDROCK_MIN_RECORDS} requests; got {total_requests}. "
             "Add requests, or send them to /v1/messages.",
         )
-    available: Final = _bedrock_batch_model_names()
     supported: Final = (
-        f"Models with batch: {', '.join(available)}." if available else "No model has batch on this route."
+        f"Models with batch: {', '.join(available)}." if available else "No model this key can call has batch here."
     )
     return _anthropic_error(
         400,
@@ -1063,7 +1063,12 @@ async def create_message_batch(
         else None
     )
     if deployment is None and not _upstream_batches_enabled():
-        return _no_batch_route_error(models, total_requests)
+        available: Final = [
+            name
+            for name in _bedrock_batch_model_names()
+            if await _check_model_access([name], user_api_key_dict) is None
+        ]
+        return _no_batch_route_error(models, total_requests, available)
     if deployment is None:
         # Mixed-model batches, sub-100-record batches, and models without a
         # Bedrock batch backend run on the Anthropic API upstream (which
