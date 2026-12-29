@@ -2146,7 +2146,7 @@ async def pass_through_request(
         # read e.g. ``chat gpt-4o`` instead of ``chat unknown``.
         passthrough_model: Final = (_parsed_body.get("model") if isinstance(_parsed_body, dict) else None) or "unknown"
         start_time: Final = datetime.now()
-        team_callbacks: Final = _request_callback_wiring(
+        team_callbacks: Final = _request_callback_wiring(  # pyright: ignore[reportUnusedVariable]  # used below
             user_api_key_dict=user_api_key_dict,
             proxy_config=proxy_config,
             route_description="pass_through_endpoint",
