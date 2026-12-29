@@ -70,8 +70,8 @@ import json
 import os
 import re
 import uuid
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Collection, Mapping
+from typing import Any, Final
 from urllib.parse import quote as _url_quote
 
 import httpx
@@ -106,8 +106,8 @@ _CUSTOM_ID_PATTERN = re.compile(r"\A[a-zA-Z0-9_-]{1,64}\Z")
 _S3_INPUT_PREFIX = f"{BEDROCK_MANAGED_S3_UPLOAD_PREFIX}anthropic-messages-batches/"
 _S3_OUTPUT_PREFIX = f"{BEDROCK_MANAGED_S3_OUTPUT_PREFIX}anthropic-messages-batches/"
 # Bedrock's fixed floor on records per model-invocation job.
-_BEDROCK_MIN_RECORDS = 100
-_UPSTREAM_ENABLED_ENV = "ANTHROPIC_BATCHES_UPSTREAM_ENABLED"
+_BEDROCK_MIN_RECORDS: Final = 100
+_UPSTREAM_ENABLED_ENV: Final = "ANTHROPIC_BATCHES_UPSTREAM_ENABLED"
 _EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
 
@@ -152,19 +152,18 @@ def _find_bedrock_batch_deployment(model: str) -> dict[str, Any] | None:
     return None
 
 
-def _bedrock_batch_model_names() -> list[str]:
+def _bedrock_batch_model_names() -> tuple[str, ...]:
     """Client-facing names a Bedrock batch deployment serves, sorted."""
-    llm_router = _get_llm_router()
+    llm_router: Final = _get_llm_router()
     if llm_router is None:
-        return []
-    return sorted(
-        {
-            str(deployment.get("model_name", "")).removesuffix("-batch")
-            for deployment in llm_router.registry().deployments() or []
-            if str((deployment.get("litellm_params") or {}).get("model", "")).startswith("bedrock/")
-            and (deployment.get("model_info") or {}).get("mode") == "batch"
-        }
+        return ()
+    names: Final = frozenset(
+        str(deployment.get("model_name", "")).removesuffix("-batch")
+        for deployment in llm_router.registry().deployments() or ()
+        if str((deployment.get("litellm_params") or {}).get("model", "")).startswith("bedrock/")
+        and (deployment.get("model_info") or {}).get("mode") == "batch"
     )
+    return tuple(sorted(names))
 
 
 def _upstream_batches_enabled() -> bool:
@@ -173,7 +172,7 @@ def _upstream_batches_enabled() -> bool:
     return os.getenv(_UPSTREAM_ENABLED_ENV, "").strip().lower() not in ("0", "false", "no")
 
 
-def _no_batch_route_error(models: set[str], total_requests: int) -> JSONResponse:
+def _no_batch_route_error(models: Collection[str], total_requests: int) -> JSONResponse:
     """Say why this batch cannot run here and what would. Never swaps the model."""
     if len(models) > 1:
         return _anthropic_error(
@@ -181,7 +180,7 @@ def _no_batch_route_error(models: set[str], total_requests: int) -> JSONResponse
             "invalid_request_error",
             f"all requests in a batch must use the same model on this gateway; got {', '.join(sorted(models))}",
         )
-    model = next(iter(models))
+    model: Final = next(iter(models))
     if _find_bedrock_batch_deployment(model) is not None:
         return _anthropic_error(
             400,
@@ -189,8 +188,10 @@ def _no_batch_route_error(models: set[str], total_requests: int) -> JSONResponse
             f"a batch for {model} needs at least {_BEDROCK_MIN_RECORDS} requests; got {total_requests}. "
             "Add requests, or send them to /v1/messages.",
         )
-    available = _bedrock_batch_model_names()
-    supported = f"Models with batch: {', '.join(available)}." if available else "No model has batch on this route."
+    available: Final = _bedrock_batch_model_names()
+    supported: Final = (
+        f"Models with batch: {', '.join(available)}." if available else "No model has batch on this route."
+    )
     return _anthropic_error(
         400,
         "invalid_request_error",
@@ -1125,7 +1126,7 @@ async def create_message_batch(
         return response
 
     # ── Bedrock leg ──
-    custom_ids: set[str] = set()
+    custom_ids: Final[set[str]] = set()  # mutable-ok: seen-ids accumulator for the duplicate check
     records: list[str] = []
     for item in requests_list:
         custom_id = str(item.get("custom_id", ""))
