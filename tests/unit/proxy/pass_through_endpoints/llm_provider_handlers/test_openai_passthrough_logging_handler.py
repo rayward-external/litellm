@@ -4994,10 +4994,6 @@ class TestOpenAIPassthroughBackgroundResponseCreatorBilling:
             )
         )
 
-    @pytest.mark.skip(
-        reason="QUARANTINE: background-response-creator claim billing attributes spend to the "
-        "wrong key/team on this path; see .github/fork-patches.txt"
-    )
     @pytest.mark.asyncio
     async def test_the_bill_skips_the_callbacks_the_key_and_the_create_header_disabled(self, local_model_cost_map):
         rows: Final = _DispatchedSpendRows()
@@ -5024,6 +5020,10 @@ class TestOpenAIPassthroughBackgroundResponseCreatorBilling:
         )
         assert set(disabled) == {"datadog", "langfuse"}
 
+    @pytest.mark.skip(
+        reason="QUARANTINE: background-response-creator claim billing attributes spend to the "
+        "wrong key/team on this path; see .github/fork-patches.txt"
+    )
     @pytest.mark.asyncio
     async def test_a_read_that_cannot_look_up_the_creator_bills_nobody_and_a_later_read_bills_the_creator_once(
         self, local_model_cost_map
