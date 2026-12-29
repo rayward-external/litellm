@@ -9,7 +9,7 @@ create leg.
 
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -396,6 +396,45 @@ def test_upstream_leg_is_on_unless_switched_off(monkeypatch, value, enabled):
     if value is not None:
         monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, value)
     assert mb._upstream_batches_enabled() is enabled
+
+
+@pytest.mark.parametrize(
+    "service, needed",
+    [
+        ("s3", {"s3:PutObject", "s3:GetObject", "s3:DeleteObject"}),
+        (
+            "bedrock",
+            {
+                "bedrock:CreateModelInvocationJob",
+                "bedrock:GetModelInvocationJob",
+                "bedrock:StopModelInvocationJob",
+                "iam:PassRole",
+            },
+        ),
+    ],
+)
+def test_assumed_role_session_allows_every_call_the_route_makes(monkeypatch, service, needed):
+    """The session policy caps the role: under the default one, staging the input was a 403."""
+    sts = MagicMock()
+    sts.assume_role_with_web_identity.return_value = {
+        "Credentials": {
+            "AccessKeyId": "k",
+            "SecretAccessKey": "s",
+            "SessionToken": "t",
+            "Expiration": datetime.now(timezone.utc) + timedelta(hours=1),
+        },
+        "PackedPolicySize": 0,
+    }
+    monkeypatch.setattr("boto3.client", lambda *_args, **_kwargs: sts)
+    monkeypatch.setattr("litellm.llms.bedrock.base_aws_llm.get_secret", lambda *_args, **_kwargs: "jwt")
+    aws_params = {
+        "aws_role_name": f"arn:aws:iam::123456789012:role/session-policy-{service}",
+        "aws_web_identity_token": "/path/to/token",
+        "aws_session_name": "test-session",
+    }
+    mb._sign("PUT", "https://example.com/key", "body", service, aws_params, "us-west-2")
+    policy = json.loads(sts.assume_role_with_web_identity.call_args.kwargs["Policy"])
+    assert needed <= {action for statement in policy["Statement"] for action in statement["Action"]}
 
 
 @pytest.mark.asyncio

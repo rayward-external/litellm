@@ -81,6 +81,10 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from litellm._logging import verbose_proxy_logger
 from litellm.litellm_core_utils.aws_partition import get_aws_arn_prefix, get_aws_dns_suffix
 from litellm.llms.bedrock.base_aws_llm import BaseAWSLLM
+from litellm.llms.bedrock.web_identity_session_policy import (
+    BEDROCK_BATCHES_SESSION_POLICY,
+    BEDROCK_FILES_SESSION_POLICY,
+)
 from litellm.llms.custom_httpx.http_handler import get_async_httpx_client
 from litellm.proxy._types import LitellmUserRoles, UserAPIKeyAuth
 from litellm.proxy.auth.user_api_key_auth import user_api_key_auth
@@ -245,7 +249,12 @@ def _bedrock_context(deployment: dict[str, Any]) -> dict[str, str]:
 
 # ── SigV4 helpers (same pattern as bedrock files/batches transformations) ────
 
-_aws = BaseAWSLLM()
+# An assumed web-identity role is cut down to the signer's session policy, and
+# the default one allows neither S3 nor batch jobs.
+_SIGNERS: Final[Mapping[str, BaseAWSLLM]] = {
+    "s3": BaseAWSLLM(web_identity_session_policy=BEDROCK_FILES_SESSION_POLICY),
+    "bedrock": BaseAWSLLM(web_identity_session_policy=BEDROCK_BATCHES_SESSION_POLICY),
+}
 
 
 def _sign(
@@ -259,7 +268,7 @@ def _sign(
     from botocore.auth import SigV4Auth
     from botocore.awsrequest import AWSRequest
 
-    credentials = _aws.get_credentials(
+    credentials = _SIGNERS[service].get_credentials(
         aws_access_key_id=aws_params.get("aws_access_key_id"),
         aws_secret_access_key=aws_params.get("aws_secret_access_key"),
         aws_session_token=aws_params.get("aws_session_token"),
