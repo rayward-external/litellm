@@ -8,6 +8,7 @@ create leg.
 """
 
 import json
+import threading
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -309,6 +310,94 @@ async def test_bedrock_create_records_billing_row(monkeypatch):
     assert payload["id"].startswith("msgbatch_bedrock_abc123xyz_")
     prisma.upsert.assert_awaited_once()
     assert prisma.upsert.await_args.kwargs["data"]["create"]["model_object_id"] == JOB_ARN
+
+
+def _router_with(*deployments):
+    return SimpleNamespace(registry=lambda: SimpleNamespace(deployments=lambda: list(deployments)))
+
+
+async def _create_with_upstream_off(monkeypatch, body):
+    """Create with the Anthropic leg switched off; returns (response, upstream + AWS calls)."""
+    monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, "false")
+    monkeypatch.setattr(mb, "_get_llm_router", lambda: _router_with(_bedrock_deployment()))
+    calls = []
+
+    async def _fake_read_body(request):
+        return body
+
+    async def _fake_check_model_access(models, user_api_key_dict):
+        return None
+
+    async def _fake_call(*args, **_kwargs):
+        calls.append(args)
+        return SimpleNamespace(status_code=500, text="", body=b"{}")
+
+    monkeypatch.setattr(mb, "_read_request_body", _fake_read_body)
+    monkeypatch.setattr(mb, "_check_model_access", _fake_check_model_access)
+    monkeypatch.setattr(mb, "_forward_upstream", _fake_call)
+    monkeypatch.setattr(mb, "_aws_call", _fake_call)
+    return await mb.create_message_batch(MagicMock(), MagicMock(), _auth()), calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        (
+            {"requests": [{"custom_id": "a", "params": {"model": "claude-opus-4-7", "max_tokens": 8, "messages": []}}]},
+            ["batch is not available for claude-opus-4-7", "Models with batch: claude-opus-4-6."],
+        ),
+        (_create_body(5), ["a batch for claude-opus-4-6 needs at least 100 requests; got 5"]),
+        (
+            {
+                "requests": [
+                    {"custom_id": m, "params": {"model": m, "max_tokens": 8, "messages": []}}
+                    for m in ("claude-opus-4-6", "claude-opus-4-7")
+                ]
+            },
+            ["must use the same model", "claude-opus-4-6, claude-opus-4-7"],
+        ),
+    ],
+    ids=["model-without-batch", "too-few-requests", "mixed-models"],
+)
+async def test_create_without_a_route_says_why_when_upstream_is_off(monkeypatch, body, expected):
+    response, calls = await _create_with_upstream_off(monkeypatch, body)
+    error = json.loads(response.body)["error"]
+    assert response.status_code == 400
+    assert error["type"] == "invalid_request_error"
+    assert all(part in error["message"] for part in expected), error["message"]
+    assert calls == []
+
+
+@pytest.mark.parametrize("value, enabled", [(None, True), ("", True), ("true", True), ("false", False), ("0", False)])
+def test_upstream_leg_is_on_unless_switched_off(monkeypatch, value, enabled):
+    monkeypatch.delenv(mb._UPSTREAM_ENABLED_ENV, raising=False)
+    if value is not None:
+        monkeypatch.setenv(mb._UPSTREAM_ENABLED_ENV, value)
+    assert mb._upstream_batches_enabled() is enabled
+
+
+@pytest.mark.asyncio
+async def test_aws_signing_runs_off_the_event_loop(monkeypatch):
+    """A cold credential fetch is a blocking STS call; on the loop it stalls every request."""
+    signed_on = []
+
+    def _fake_sign(*_args):
+        signed_on.append(threading.get_ident())
+        return {}, None
+
+    async def _fake_request(*_args, **_kwargs):
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(mb, "_sign", _fake_sign)
+    monkeypatch.setattr(
+        mb,
+        "get_async_httpx_client",
+        lambda **_kwargs: SimpleNamespace(client=SimpleNamespace(request=_fake_request)),
+    )
+    response = await mb._aws_call("GET", "https://example.com", None, "bedrock", {}, "us-west-2")
+    assert response.status_code == 200
+    assert signed_on and signed_on[0] != threading.get_ident()
 
 
 @pytest.mark.asyncio
