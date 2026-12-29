@@ -449,7 +449,7 @@ from litellm.integrations.lens.proxy.adapter import router as lens_router
 from litellm.integrations.lens.proxy.collection_endpoints import router as lens_collection_router
 from litellm.integrations.lens.proxy.pages import router as lens_pages_router
 from litellm.integrations.lens.proxy.privacy_endpoints import router as lens_privacy_router
-from litellm.integrations.otel.runtime import background_job_span, traced_background_job
+from litellm.integrations.otel.runtime import background_job_span, stamp_server_span_metadata, traced_background_job
 from litellm.integrations.SlackAlerting.slack_alerting import SlackAlerting
 from litellm.litellm_core_utils.agentic_loop_settings import (
     validated_max_agentic_loops,
@@ -521,6 +521,7 @@ from litellm.llms.vertex_ai.vertex_llm_base import VertexBase
 from litellm.messages.dispatch import messages_target
 from litellm.proxy._lazy_features import attach_lazy_features, reserve_lazy_slot
 from litellm.proxy._types import *
+from litellm.proxy.agent_discovery.flag import resource_discovery_enabled
 from litellm.proxy.agent_endpoints.auth.agent_access_groups import CeilingResolver, resolve_agent_access_group_ceiling
 from litellm.proxy.agent_endpoints.change_request_routes import router as change_request_router
 from litellm.proxy.alerting_endpoints.alerts import router as alerts_router
@@ -2412,10 +2413,16 @@ async def _proxy_lifespan(app: FastAPI, resources: AsyncExitStack) -> AsyncGener
         if telemetry_start is not None:
             telemetry_start.add_done_callback(_log_telemetry_start_failure)
         startup_callbacks: Final = tuple(litellm.logging_callback_manager.get_all_callbacks())
+        discovery: asyncio.Task[None] | None = None  # rebind-ok: set only when discovery starts
         try:
             async with AsyncExitStack() as admin_mcp_stack:
                 try:
                     await admin_mcp_stack.enter_async_context(admin_mcp_lifespan(app))
+                    if resource_discovery_enabled():
+                        from litellm.proxy.agent_discovery.startup import lifespan as discovery_lifespan
+
+                        started: Final = discovery_lifespan(app, lambda: prisma_client)
+                        discovery = await admin_mcp_stack.enter_async_context(started)  # rebind-ok: started here
                     await setup_proxy_callbacks(app, startup_callbacks)
                     gc.freeze()
                     verbose_proxy_logger.warning("gc.freeze pinned %d startup objects", gc.get_freeze_count())
@@ -2431,6 +2438,8 @@ async def _proxy_lifespan(app: FastAPI, resources: AsyncExitStack) -> AsyncGener
                     # Shutdown event - stop starting scheduled jobs; the ones already running keep the drain window
                     if scheduler is not None:
                         pause_scheduled_jobs(scheduler)
+                    if discovery is not None:
+                        discovery.cancel()
 
                     # Shutdown event - drain in-flight requests before tearing down dependencies
                     # so SIGTERM (rolling update, scale-down, liveness kill) doesn't drop them.
@@ -2709,9 +2718,9 @@ def _build_openapi_schema(inputs: _OpenAPIInputs) -> OpenAPISchema:
     openapi_schema = CustomOpenAPISpec.add_llm_api_request_schema_body(openapi_schema)
 
     # Stub unloaded lazy features so they appear as Swagger sections.
-    from litellm.proxy._lazy_features import inject_lazy_stubs
+    from litellm.proxy._lazy_features import inject_lazy_stubs, lazy_path_filter
 
-    openapi_schema = inject_lazy_stubs(openapi_schema, inputs.loaded_lazy_modules)
+    openapi_schema = inject_lazy_stubs(openapi_schema, inputs.loaded_lazy_modules, serves=lazy_path_filter(app))
     openapi_schema = ensure_unique_openapi_operation_ids(openapi_schema)
 
     # Fix Swagger UI execute path error when server_root_path is set
@@ -2744,9 +2753,9 @@ def _build_docs_filtered_openapi_schema(inputs: _OpenAPIInputs) -> OpenAPISchema
     openapi_schema = CustomOpenAPISpec.add_llm_api_request_schema_body(openapi_schema)
 
     # Stub unloaded lazy features so they appear as Swagger sections.
-    from litellm.proxy._lazy_features import inject_lazy_stubs
+    from litellm.proxy._lazy_features import inject_lazy_stubs, lazy_path_filter
 
-    openapi_schema = inject_lazy_stubs(openapi_schema, inputs.loaded_lazy_modules)
+    openapi_schema = inject_lazy_stubs(openapi_schema, inputs.loaded_lazy_modules, serves=lazy_path_filter(app))
     openapi_schema = ensure_unique_openapi_operation_ids(openapi_schema)
 
     # Fix Swagger UI execute path error when server_root_path is set
@@ -5128,6 +5137,7 @@ def _resolve_coordination_redis_env_refs(raw_params: Mapping[str, object]) -> di
 
 
 _CACHE_PARAMS: Final = TypeAdapter(Mapping[str, object])
+_NO_LOG_MODE: Final[TypeAdapter[Literal["skip", "redact"]]] = TypeAdapter(Literal["skip", "redact"])
 _REDIS_BLOCK_OF_SECTION: Final = MappingProxyType(
     {"litellm_settings": "cache_params", "general_settings": "coordination_redis"}
 )
@@ -5709,6 +5719,7 @@ _GENERAL_SETTINGS_READ_AT_STARTUP: Final = frozenset(
         "disable_reset_budget",
         "enable_health_check_routing",
         "enable_jwt_auth",
+        "enable_resource_discovery",
         "fail_startup_on_invalid_guardrail",
         "health_check_concurrency",
         "health_check_details",
@@ -7941,6 +7952,8 @@ class ProxyConfig:
                     setattr(litellm, key, value)
                 elif key == "drop_params":
                     litellm.drop_params = parse_litellm_settings_drop_params(value)
+                elif key == "no_log_mode":
+                    litellm.no_log_mode = _NO_LOG_MODE.validate_python(value)
                 elif key == "suppress_startup_output":
                     continue
                 elif key == "model_fallbacks":
@@ -12502,6 +12515,7 @@ async def async_data_generator(
             # The iterator-wrap path fires deferred logging itself; fire it
             # here for the no-wrap fast path so non-callback deployments
             # still flush their post-stream logging.
+            stamp_server_span_metadata(request_data)
             ProxyLogging.fire_deferred_stream_logging(request_data)
 
         if raw_sse_buffer:
@@ -23411,7 +23425,7 @@ _GENERAL_SETTINGS_CONFIG_LIST_FIELD_TYPES: Final[Mapping[str, str]] = MappingPro
         "apply_user_budget_to_team_keys": "Boolean",
         "agent_access_default_deny": "Boolean",
         "enable_change_requests": "Boolean",
-        "enable_roles": "Boolean",
+        "enable_custom_roles": "Boolean",
         "user_api_key_cache_max_size": "Integer",
         "transcribe_media_buckets": "List",
     }
