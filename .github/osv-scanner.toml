@@ -65,6 +65,11 @@ ignoreUntil = 2027-02-01
 reason = "tornado 6.6.1 is the only fix and requires Python >= 3.11, so the Python 3.10 resolution stays on 6.5.10 while 3.11+ locks 6.6.1; litellm starts no tornado server or client, since semantic-router and aurelio-sdk only declare it and tenacity and sentry-sdk import it only to wrap tornado code when it is present, so tornado's RedirectHandler is never reached; remove this entry once 3.10 is dropped"
 
 [[IgnoredVulns]]
+id = "GHSA-9v8h-qqgm-4m35"
+ignoreUntil = 2027-02-01
+reason = "Fixed in pyarrow 26.0.1, which requires Python >= 3.11. Python 3.11+ locks 26.0.1. The Python 3.10 resolution stays on 23.0.1 because no 3.10-compatible release carries the fix. pyarrow reaches the lock only through the mlflow extra and the ci dependency group; the proxy image installs neither (uv sync --no-default-groups on Python 3.13 with the proxy, proxy-runtime, extra_proxy, semantic-router, saml and bedrock-realtime extras). Checked 2026-12-30. Remove once Python 3.10 is dropped"
+
+[[IgnoredVulns]]
 id = "GHSA-22wc-j8c9-7gxg"
 ignoreUntil = 2027-02-01
 reason = "Fixed in filelock 4.3.0 (2026-11-22), which requires Python >= 3.11. Python 3.11+ locks 4.3.2. Python 3.10 has no fixed release, and 3.20.3 has no SQLite-backed ReadWriteLock; LiteLLM and the Hugging Face cache use ordinary file locks. Remove when a Python 3.10 fix is available or 3.10 support ends. Re-checked 2026-12-29: filelock 4.7.0 is still the latest and still requires Python >= 3.11."
