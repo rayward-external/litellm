@@ -3317,33 +3317,33 @@ if MCP_AVAILABLE:
                 await sse.handle_post_message(transport_scope, receive, send)
                 return
 
-            async with _gateway_initialize_instructions_request_scope(
-                user_api_key_auth,
-                mcp_servers,
-                _sse_client_ip,
-                scoped_server_endpoint=scoped_server_endpoint,
-                is_initialize=asgi_scope_fields(scope).get("method", "") == "GET",
+            async with (
+                _gateway_initialize_instructions_request_scope(
+                    user_api_key_auth,
+                    mcp_servers,
+                    _sse_client_ip,
+                    scoped_server_endpoint=scoped_server_endpoint,
+                    is_initialize=asgi_scope_fields(scope).get("method", "") == "GET",
+                ),
+                sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
+                server.lifespan(server),
             ):
-                async with (
-                    sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
-                    server.lifespan(server),
-                ):
-                    request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
+                request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
+                try:
                     try:
-                        try:
-                            await _serve_until_exit_signal(
-                                serve_loop(
-                                    server,
-                                    read_stream,
-                                    write_stream,
-                                    lifespan_state=connection_auth,
-                                    init_options=server.create_initialization_options(),
-                                )
+                        await _serve_until_exit_signal(
+                            serve_loop(
+                                server,
+                                read_stream,
+                                write_stream,
+                                lifespan_state=connection_auth,
+                                init_options=server.create_initialization_options(),
                             )
-                        finally:
-                            await write_stream.aclose()
+                        )
                     finally:
-                        legacy_subscription_request.reset(request_token)
+                        await write_stream.aclose()
+                finally:
+                    legacy_subscription_request.reset(request_token)
 
         except MCPUpstreamAuthError as e:
             # Upstream delegated auth returned 401; surface it to the client so
