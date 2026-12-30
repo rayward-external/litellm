@@ -12,6 +12,7 @@ Supported for both `v1/chat/completions` (via the prompt-management hook) and
 import bisect
 import copy
 import itertools
+import os
 import re
 from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache
