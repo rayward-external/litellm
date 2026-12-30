@@ -40,7 +40,10 @@ from litellm.router_utils.pre_call_checks.io_token_rate_limit_check import (
     deployment_tpm_tokens,
     failed_attempt_tokens_left_off_this_deployment,
 )
-from litellm.router_utils.router_callbacks.track_deployment_metrics import get_counted_usage_tokens
+from litellm.router_utils.router_callbacks.track_deployment_metrics import (
+    find_deployment_metadata,
+    get_counted_usage_tokens,
+)
 from litellm.types.router import RouterErrors
 from litellm.types.utils import LiteLLMPydanticObjectBase, StandardLoggingPayload
 from litellm.utils import get_utc_datetime, print_verbose

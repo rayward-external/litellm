@@ -3291,7 +3291,7 @@ if MCP_AVAILABLE:
                 mcp_server_auth_headers=mcp_server_auth_headers,
                 raw_headers=raw_headers,
             )
-            set_auth_context(
+            connection_auth: Final = set_auth_context(
                 user_api_key_auth=user_api_key_auth,
                 mcp_auth_header=mcp_auth_header,
                 mcp_servers=mcp_servers,
@@ -3317,16 +3317,12 @@ if MCP_AVAILABLE:
                 await sse.handle_post_message(transport_scope, receive, send)
                 return
 
-            async with (
-                _gateway_initialize_instructions_request_scope(
-                    user_api_key_auth,
-                    mcp_servers,
-                    _sse_client_ip,
-                    scoped_server_endpoint=scoped_server_endpoint,
-                    is_initialize=asgi_scope_fields(scope).get("method", "") == "GET",
-                ),
-                sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
-                server.lifespan(server) as lifespan_state,
+            async with _gateway_initialize_instructions_request_scope(
+                user_api_key_auth,
+                mcp_servers,
+                _sse_client_ip,
+                scoped_server_endpoint=scoped_server_endpoint,
+                is_initialize=asgi_scope_fields(scope).get("method", "") == "GET",
             ):
                 async with (
                     sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),

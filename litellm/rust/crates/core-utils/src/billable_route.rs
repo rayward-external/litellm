@@ -66,7 +66,7 @@ const OPENSEARCH: &str = "/opensearch";
 /// traffic rather than inference, and `/opensearch`, which counts only an index search. A path
 /// below one of these counts under the prefix unless it calls a management API. The proxy's tests
 /// check this list against the enum.
-pub const PASSTHROUGH_PREFIXES: [&str; 30] = [
+pub const PASSTHROUGH_PREFIXES: [&str; 32] = [
     "/backend-api/codex",
     "/bedrock",
     "/comprehendmedical",
