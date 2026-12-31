@@ -23,7 +23,7 @@ const makeToken = (overrides: Partial<KeyResponse> = {}): KeyResponse =>
     tpm_limit: 5000,
     rpm_limit: 500,
     duration: "30d",
-    expires: "2026-12-31T00:00:00Z",
+    expires: "2099-12-31T00:00:00Z",
     ...overrides,
   }) as KeyResponse;
 
@@ -252,7 +252,7 @@ describe("RegenerateKeyModal", () => {
     });
 
     renderWithProviders(
-      <RegenerateKeyModal {...defaultProps} selectedToken={makeToken({ expires: "2026-12-31T00:00:00Z" })} />,
+      <RegenerateKeyModal {...defaultProps} selectedToken={makeToken({ expires: "2099-12-31T00:00:00Z" })} />,
     );
 
     await user.click(screen.getByRole("button", { name: /Regenerate/ }));
@@ -266,7 +266,7 @@ describe("RegenerateKeyModal", () => {
 
   it("should fall back to the previous expiry when the API response omits expires", async () => {
     const user = userEvent.setup();
-    const previousExpires = "2026-12-31T00:00:00Z";
+    const previousExpires = "2099-12-31T00:00:00Z";
     mockRegenerateKeyCall.mockResolvedValue({
       key: "sk-new-regenerated-key",
       token: "new-token-hash",

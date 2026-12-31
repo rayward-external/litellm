@@ -20,7 +20,7 @@ const makeToken = (overrides: Partial<KeyResponse> = {}): KeyResponse =>
     tpm_limit: 5000,
     rpm_limit: 500,
     duration: "30d",
-    expires: "2026-12-31T00:00:00Z",
+    expires: "2099-12-31T00:00:00Z",
     ...overrides,
   }) as KeyResponse;
 
@@ -295,7 +295,7 @@ describe("RegenerateKeyModal submit payload", () => {
       max_budget: 100,
       tpm_limit: 5000,
       rpm_limit: 500,
-      expires: "2026-12-31T00:00:00Z",
+      expires: "2099-12-31T00:00:00Z",
     });
   });
 
