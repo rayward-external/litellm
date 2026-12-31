@@ -54,6 +54,14 @@ query-filters:
   # not by actual content. Confirmed FP on audit of alert #1114.
   - exclude:
       id: py/weak-sensitive-data-hashing          # CWE-327/328/916
+  # litellm/vscode-extension/src/session.ts's seatOwner takes SHA-256 of the
+  # signed-in API key only as an in-memory fingerprint of which key a Copilot
+  # seat was looked up for. The key is high entropy and nothing is stored or
+  # verified against the hash, so there is no password-hash weakness. Same
+  # class as py/weak-sensitive-data-hashing above. Confirmed FP on audit of
+  # alert #1278.
+  - exclude:
+      id: js/insufficient-password-hash           # CWE-327/328/916
   # litellm/proxy/mcp_server/discoverable_endpoints.py's _set_oauth_state_cookie
   # (byte-identical to upstream) stores encode_state_with_base_url()'s output,
   # which is already ciphertext (an encrypted OAuth session blob per its own
