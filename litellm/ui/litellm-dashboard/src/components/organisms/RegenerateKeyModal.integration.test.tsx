@@ -5,6 +5,8 @@ import { renderWithProviders, screen, waitFor } from "../../../tests/test-utils"
 import { RegenerateKeyModal } from "./RegenerateKeyModal";
 import { KeyResponse } from "../key_team_helpers/key_list";
 
+const NEXT_YEAR = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
 const mockRegenerateKeyCall = vi.fn();
 vi.mock("../networking", () => ({
   regenerateKeyCall: (...args: unknown[]) => mockRegenerateKeyCall(...args),
@@ -20,7 +22,7 @@ const makeToken = (overrides: Partial<KeyResponse> = {}): KeyResponse =>
     tpm_limit: 5000,
     rpm_limit: 500,
     duration: "30d",
-    expires: "2026-12-31T00:00:00Z",
+    expires: NEXT_YEAR,
     ...overrides,
   }) as KeyResponse;
 
@@ -295,7 +297,7 @@ describe("RegenerateKeyModal submit payload", () => {
       max_budget: 100,
       tpm_limit: 5000,
       rpm_limit: 500,
-      expires: "2026-12-31T00:00:00Z",
+      expires: NEXT_YEAR,
     });
   });
 

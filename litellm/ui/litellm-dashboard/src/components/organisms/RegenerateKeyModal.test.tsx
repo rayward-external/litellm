@@ -6,6 +6,8 @@ import { KeyResponse } from "../key_team_helpers/key_list";
 import { toast } from "@/lib/toast";
 
 // Mock the networking call
+const NEXT_YEAR = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
 const mockRegenerateKeyCall = vi.fn();
 vi.mock("../networking", () => ({
   regenerateKeyCall: (...args: unknown[]) => mockRegenerateKeyCall(...args),
@@ -23,7 +25,7 @@ const makeToken = (overrides: Partial<KeyResponse> = {}): KeyResponse =>
     tpm_limit: 5000,
     rpm_limit: 500,
     duration: "30d",
-    expires: "2026-12-31T00:00:00Z",
+    expires: NEXT_YEAR,
     ...overrides,
   }) as KeyResponse;
 
@@ -251,9 +253,7 @@ describe("RegenerateKeyModal", () => {
       expires: apiExpires,
     });
 
-    renderWithProviders(
-      <RegenerateKeyModal {...defaultProps} selectedToken={makeToken({ expires: "2026-12-31T00:00:00Z" })} />,
-    );
+    renderWithProviders(<RegenerateKeyModal {...defaultProps} selectedToken={makeToken({ expires: NEXT_YEAR })} />);
 
     await user.click(screen.getByRole("button", { name: /Regenerate/ }));
 
@@ -266,7 +266,7 @@ describe("RegenerateKeyModal", () => {
 
   it("should fall back to the previous expiry when the API response omits expires", async () => {
     const user = userEvent.setup();
-    const previousExpires = "2026-12-31T00:00:00Z";
+    const previousExpires = NEXT_YEAR;
     mockRegenerateKeyCall.mockResolvedValue({
       key: "sk-new-regenerated-key",
       token: "new-token-hash",
