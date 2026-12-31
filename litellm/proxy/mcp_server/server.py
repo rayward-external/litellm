@@ -656,7 +656,7 @@ if MCP_AVAILABLE:
     from litellm.proxy.mcp_server.operations import (
         ListMCPToolsRestAPIResponseObject,
     )
-    from litellm.proxy.mcp_server.sse_transport import SseServerTransport
+    from litellm.proxy.mcp_server.sse_transport import SseServerTransport, UnansweredRequests
     from litellm.proxy.shutdown.graceful_shutdown_manager import GracefulShutdownManager
 
     def _gateway_create_initialization_options(
@@ -1237,10 +1237,17 @@ if MCP_AVAILABLE:
 
     _Served = TypeVar("_Served")
 
-    async def _serve_until_exit_signal(serve: Coroutine[object, object, _Served]) -> _Served | None:
-        """A stream that stays open while its client is connected would hold the proxy open, so end it once the proxy is told to exit."""
+    async def _exit_signal_and_answers(unanswered: UnansweredRequests | None) -> None:
+        await GracefulShutdownManager.wait_for_exit_signal()
+        if unanswered is not None:
+            await unanswered.wait_until_answered()
+
+    async def _serve_until_exit_signal(
+        serve: Coroutine[object, object, _Served], unanswered: UnansweredRequests | None = None
+    ) -> _Served | None:
+        """A stream that stays open while its client is connected would hold the proxy open, so end it once the proxy is told to exit and the requests it still owes an answer have one."""
         serve_task: Final = asyncio.ensure_future(serve)
-        exit_task: Final = asyncio.ensure_future(GracefulShutdownManager.wait_for_exit_signal())
+        exit_task: Final = asyncio.ensure_future(_exit_signal_and_answers(unanswered))
         try:
             await asyncio.wait((serve_task, exit_task), return_when=asyncio.FIRST_COMPLETED)
         finally:
@@ -3328,16 +3335,24 @@ if MCP_AVAILABLE:
                 sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
                 server.lifespan(server),
             ):
-                request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
-                try:
+                async with (
+                    sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
+                    server.lifespan(server),
+                ):
+                    request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
+                    unanswered: Final = UnansweredRequests()
+                    tracked_read_stream, tracked_write_stream = unanswered.track(read_stream, write_stream)
                     try:
-                        await _serve_until_exit_signal(
-                            serve_loop(
-                                server,
-                                read_stream,
-                                write_stream,
-                                lifespan_state=connection_auth,
-                                init_options=server.create_initialization_options(),
+                        try:
+                            await _serve_until_exit_signal(
+                                serve_loop(
+                                    server,
+                                    tracked_read_stream,
+                                    tracked_write_stream,
+                                    lifespan_state=connection_auth,
+                                    init_options=server.create_initialization_options(),
+                                ),
+                                unanswered,
                             )
                         )
                     finally:
