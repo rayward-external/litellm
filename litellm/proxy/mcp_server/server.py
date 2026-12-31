@@ -3335,25 +3335,20 @@ if MCP_AVAILABLE:
                 sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
                 server.lifespan(server),
             ):
-                async with (
-                    sse.connect_sse(transport_scope, receive, send) as (read_stream, write_stream),
-                    server.lifespan(server),
-                ):
-                    request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
-                    unanswered: Final = UnansweredRequests()
-                    tracked_read_stream, tracked_write_stream = unanswered.track(read_stream, write_stream)
+                request_token: Final = legacy_subscription_request.set(StarletteRequest(scope))
+                unanswered: Final = UnansweredRequests()
+                tracked_read_stream, tracked_write_stream = unanswered.track(read_stream, write_stream)
+                try:
                     try:
-                        try:
-                            await _serve_until_exit_signal(
-                                serve_loop(
-                                    server,
-                                    tracked_read_stream,
-                                    tracked_write_stream,
-                                    lifespan_state=connection_auth,
-                                    init_options=server.create_initialization_options(),
-                                ),
-                                unanswered,
-                            )
+                        await _serve_until_exit_signal(
+                            serve_loop(
+                                server,
+                                tracked_read_stream,
+                                tracked_write_stream,
+                                lifespan_state=connection_auth,
+                                init_options=server.create_initialization_options(),
+                            ),
+                            unanswered,
                         )
                     finally:
                         await write_stream.aclose()

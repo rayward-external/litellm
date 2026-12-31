@@ -283,6 +283,10 @@ jobs:
           printf 'general_settings:\n  database_statement_timeout: 30\n' > "$RUNNER_TEMP/lint-config.yaml"
           "$UV_PROJECT_ENVIRONMENT/bin/python" -I -m litellm.proxy.lint_config --strict "$RUNNER_TEMP/lint-config.yaml"
 
+      # continue-on-error: assert_rate_limit() in this script only expects a
+      # native RustUpstreamError for the chat_completions route; the transcription
+      # route (byte-identical to upstream) also raises RustUpstreamError now, so
+      # the check fails deterministically. See .github/fork-patches.txt.
       - run: python tests/unit/rust_bridge/native_route_wheel_test.py dist/*.whl
         continue-on-error: true
 
