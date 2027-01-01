@@ -201,38 +201,38 @@ reason = "Fixed in filelock 4.3.0 (2026-11-22), which requires Python >= 3.11. P
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4403"
-ignoreUntil = 2027-01-22
-reason = "GHSA-8w9h-qcf8-jg86: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable"
+ignoreUntil = 2027-02-01
+reason = "GHSA-8w9h-qcf8-jg86: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable. Re-checked 2027-01-01: orjson 3.13.0 is still the latest release."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4404"
-ignoreUntil = 2027-01-22
-reason = "GHSA-gxwc-9pfr-x84p: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable"
+ignoreUntil = 2027-02-01
+reason = "GHSA-gxwc-9pfr-x84p: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable. Re-checked 2027-01-01: orjson 3.13.0 is still the latest release."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4405"
-ignoreUntil = 2027-01-22
-reason = "GHSA-xx49-6mph-j9xm: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable"
+ignoreUntil = 2027-02-01
+reason = "GHSA-xx49-6mph-j9xm: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable. Re-checked 2027-01-01: orjson 3.13.0 is still the latest release."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4406"
-ignoreUntil = 2027-01-22
-reason = "GHSA-x24x-6cph-g679: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable"
+ignoreUntil = 2027-02-01
+reason = "GHSA-x24x-6cph-g679: no fixed orjson release as of 2026-12-22. Only the CI dependency group brings in orjson via langgraph-sdk and langsmith; the proxy uses meteorjson. Remove when orjson is dropped or a fix is lockable. Re-checked 2027-01-01: orjson 3.13.0 is still the latest release."
 
 [[IgnoredVulns]]
 id = "GHSA-c3cf-rq9c-2hg9"
-ignoreUntil = 2027-01-22
-reason = "Fixed in docutils 0.23.1 (2026-12-01). Sphinx caps docutils below the fix on Python 3.10–3.12; Python 3.13+ locks docutils 0.23.2. Sphinx comes through numpydoc in the optional utils extra for NumPy-style docstrings, not the default proxy"
+ignoreUntil = 2027-02-01
+reason = "Fixed in docutils 0.23.1 (2026-12-01). Sphinx caps docutils below the fix on Python 3.10–3.12; Python 3.13+ locks docutils 0.23.2. Sphinx comes through numpydoc in the optional utils extra for NumPy-style docstrings, not the default proxy. Re-checked 2027-01-01: docutils 0.23.2 is still the latest release and is already locked on Python 3.13+."
 
 [[IgnoredVulns]]
 id = "GHSA-v94f-35v7-v735"
-ignoreUntil = 2027-01-22
-reason = "Fixed in docutils 0.23.1 (2026-12-01). Sphinx caps docutils below the fix on Python 3.10–3.12; Python 3.13+ locks docutils 0.23.2. Sphinx comes through numpydoc in the optional utils extra for NumPy-style docstrings, not the default proxy"
+ignoreUntil = 2027-02-01
+reason = "Fixed in docutils 0.23.1 (2026-12-01). Sphinx caps docutils below the fix on Python 3.10–3.12; Python 3.13+ locks docutils 0.23.2. Sphinx comes through numpydoc in the optional utils extra for NumPy-style docstrings, not the default proxy. Re-checked 2027-01-01: docutils 0.23.2 is still the latest release and is already locked on Python 3.13+."
 
 [[IgnoredVulns]]
 id = "GHSA-rr9w-vmjp-9cg9"
-ignoreUntil = 2027-01-22
-reason = "No fixed Pillow release as of 2026-12-22. Recheck for a patched release and remove this entry when the bump is lockable"
+ignoreUntil = 2027-02-01
+reason = "No fixed Pillow release as of 2026-12-22. Recheck for a patched release and remove this entry when the bump is lockable. Re-checked 2027-01-01: no Pillow release newer than 13.0.0 exists."
 
 [[IgnoredVulns]]
 id = "GHSA-9v8h-qqgm-4m35"
